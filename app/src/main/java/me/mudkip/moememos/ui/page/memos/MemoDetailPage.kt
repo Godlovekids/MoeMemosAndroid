@@ -1,6 +1,7 @@
 package me.mudkip.moememos.ui.page.memos
 
 import android.text.format.DateUtils
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -48,7 +49,11 @@ import me.mudkip.moememos.ext.icon
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
+import me.mudkip.moememos.ui.component.DeletedMemoPlaceholderCard
+import me.mudkip.moememos.ui.component.LocalMemoRelationSheetController
 import me.mudkip.moememos.ui.component.MemoContent
+import me.mudkip.moememos.ui.component.MemoRelationDetailCard
+import me.mudkip.moememos.ui.component.MemoRelationSectionDivider
 import me.mudkip.moememos.ui.component.MemosCardActionButton
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
@@ -71,10 +76,19 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     val layoutDirection = LocalLayoutDirection.current
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
+    val relationSheetController = LocalMemoRelationSheetController.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val memo = remember(memosViewModel.memos.toList(), memoIdentifier) {
+    val relationsIndex = memosViewModel.relationsIndex
+    val memo = remember(relationsIndex, memosViewModel.memos.toList(), memoIdentifier) {
         memosViewModel.memos.firstOrNull { it.identifier == memoIdentifier }
+            ?: relationsIndex.findMemo(memoIdentifier)
+    }
+    val outgoingIds = remember(relationsIndex, memoIdentifier) {
+        relationsIndex.outgoingIds(memoIdentifier)
+    }
+    val incomingIds = remember(relationsIndex, memoIdentifier) {
+        relationsIndex.incomingIds(memoIdentifier)
     }
     var hadMemo by rememberSaveable(memoIdentifier) { mutableStateOf(false) }
 
@@ -176,8 +190,76 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                             memo.visibility
                         )
                     }
+                },
+                onMemoClick = { targetId ->
+                    relationSheetController?.openFocus(targetId)
                 }
             )
+
+            if (outgoingIds.isNotEmpty() || incomingIds.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 15.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (outgoingIds.isNotEmpty()) {
+                        MemoRelationSectionDivider(
+                            text = if (outgoingIds.size == 1) {
+                                stringResource(R.string.referencing_following_memo_one)
+                            } else {
+                                stringResource(R.string.referencing_following_memos, outgoingIds.size)
+                            }
+                        )
+                        outgoingIds.forEach { targetId ->
+                            val targetMemo = relationsIndex.findMemo(targetId)
+                            if (targetMemo != null) {
+                                MemoRelationDetailCard(
+                                    memo = targetMemo,
+                                    showRelationsFooter = true,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    onClick = { relationSheetController?.openFocus(targetMemo.identifier) },
+                                    onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
+                                    onOpenOutgoing = { relationSheetController?.openOutgoing(targetMemo.identifier) },
+                                    onOpenIncoming = { relationSheetController?.openIncoming(targetMemo.identifier) },
+                                )
+                            } else {
+                                DeletedMemoPlaceholderCard(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            }
+                        }
+                    }
+
+                    if (incomingIds.isNotEmpty()) {
+                        MemoRelationSectionDivider(
+                            text = if (incomingIds.size == 1) {
+                                stringResource(R.string.referenced_by_following_memo_one)
+                            } else {
+                                stringResource(R.string.referenced_by_following_memos, incomingIds.size)
+                            }
+                        )
+                        incomingIds.forEach { sourceId ->
+                            val sourceMemo = relationsIndex.findMemo(sourceId)
+                            if (sourceMemo != null) {
+                                MemoRelationDetailCard(
+                                    memo = sourceMemo,
+                                    showRelationsFooter = true,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    onClick = { relationSheetController?.openFocus(sourceMemo.identifier) },
+                                    onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
+                                    onOpenOutgoing = { relationSheetController?.openOutgoing(sourceMemo.identifier) },
+                                    onOpenIncoming = { relationSheetController?.openIncoming(sourceMemo.identifier) },
+                                )
+                            } else {
+                                DeletedMemoPlaceholderCard(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                )
+                            }
+                        }
+                    }
+                }
+            }
 
             Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
         }

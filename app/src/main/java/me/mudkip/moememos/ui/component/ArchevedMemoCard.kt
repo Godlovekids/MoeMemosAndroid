@@ -45,6 +45,7 @@ import me.mudkip.moememos.viewmodel.LocalMemos
 fun ArchivedMemoCard(
     memo: MemoEntity
 ) {
+    val relationSheetController = LocalMemoRelationSheetController.current
     Card(
         modifier = Modifier
             .padding(horizontal = 15.dp, vertical = 10.dp)
@@ -64,7 +65,11 @@ fun ArchivedMemoCard(
                 ArchivedMemosCardActionButton(memo)
             }
 
-            MemoContent(memo, previewMode = false)
+            MemoContent(
+                memo = memo,
+                previewMode = false,
+                onMemoClick = { targetId -> relationSheetController?.openFocus(targetId) },
+            )
         }
     }
 }

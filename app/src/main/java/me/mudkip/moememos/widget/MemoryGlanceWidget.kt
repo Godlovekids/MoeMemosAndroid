@@ -40,6 +40,7 @@ import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.data.service.MemoService
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.util.AppLanguage
+import me.mudkip.moememos.util.toPlainSummary
 import timber.log.Timber
 import java.time.Instant
 
@@ -74,13 +75,21 @@ class MemoryGlanceWidget : GlanceAppWidget() {
     @Composable
     private fun WidgetContent(context: Context, memoService: MemoService, openInEditor: Boolean) {
         var memo by remember { mutableStateOf<MemoEntity?>(null) }
+        var memoContentById by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
 
         LaunchedEffect(Unit) {
             withContext(Dispatchers.IO) {
                 try {
-                    memoService.getRepository().listMemos().suspendOnSuccess {
+                    val repo = memoService.getRepository()
+                    val lookup = HashMap<String, String>()
+                    repo.listArchivedMemos().suspendOnSuccess {
+                        data.forEach { lookup[it.identifier] = it.content }
+                    }
+                    repo.listMemos().suspendOnSuccess {
+                        data.forEach { lookup[it.identifier] = it.content }
+                        memoContentById = lookup
                         memo = data.shuffled().firstOrNull()
                         error = null
                     }
@@ -153,9 +162,16 @@ class MemoryGlanceWidget : GlanceAppWidget() {
                             )
                         )
                         Spacer(modifier = GlanceModifier.height(8.dp))
+                        val displayContent = toPlainSummary(
+                            text = loadedMemo.content,
+                            resolveContent = { memoContentById[it] },
+                            refPrefix = context.getString(R.string.reference_label),
+                            deletedLabel = context.getString(R.string.memo_deleted),
+                            collapseWhitespace = false,
+                        )
                         Text(
-                            text = loadedMemo.content.take(560) +
-                                    if (loadedMemo.content.length > 560) "..." else "",
+                            text = displayContent.take(560) +
+                                    if (displayContent.length > 560) "..." else "",
                             style = TextStyle(
                                 color = GlanceTheme.colors.onSurface,
                                 fontSize = 14.sp

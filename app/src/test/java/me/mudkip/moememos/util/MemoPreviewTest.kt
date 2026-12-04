@@ -51,4 +51,17 @@ class MemoPreviewTest {
         assertEquals(6, previewWidth("，。！"))
         assertEquals(1, previewWidth("\uD83D\uDE00"))
     }
+
+    @Test
+    fun memoReferenceToken_isNotSplitAndUsesCompactWidth() {
+        val token = buildMemoReferenceToken("12345678-1234-1234-1234-123456789abc")
+        val (full, fullTruncated) = extractPreviewContent("前言 $token 后文", maxWidth = 30)
+        assertFalse(fullTruncated)
+        assertEquals("前言 $token 后文", full)
+
+        val (cut, cutTruncated) = extractPreviewContent("a".repeat(25) + token, maxWidth = 28)
+        assertTrue(cutTruncated)
+        assertFalse(cut.contains("moememos://memo/"))
+        assertEquals("a".repeat(25) + "…", cut)
+    }
 }

@@ -203,4 +203,19 @@
     <string name="sync_resource_failed">Failed to sync resource</string>
     <string name="sync_delete_resource_failed">Failed to delete resource on server</string>
     <string name="attachment_upload_failed">Failed to upload one or more attachments during sync</string>
+
+    <!-- Bidirectional memo links -->
+    <string name="link_memo">Link memo</string>
+    <string name="select_linked_memo">Select linked memo</string>
+    <string name="memo_detail">Memo details</string>
+    <string name="reference_count">References (%1$d)</string>
+    <string name="referenced_by_count">Referenced by (%1$d)</string>
+    <string name="referencing_following_memos">Referencing %1$d memos</string>
+    <string name="referencing_following_memo_one">Referencing 1 memo</string>
+    <string name="referenced_by_following_memos">Referenced by %1$d memos</string>
+    <string name="referenced_by_following_memo_one">Referenced by 1 memo</string>
+    <string name="memo_deleted">Memo deleted</string>
+    <string name="reference_label">Reference</string>
+    <string name="only_references_summary">[Referenced %1$d memos]</string>
+    <string name="no_matching_memos">No matching memos</string>
 </resources>

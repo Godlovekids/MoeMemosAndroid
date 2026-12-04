@@ -94,3 +94,7 @@ val md_theme_tertiaryFixed = Color(0xFFBFE9F8)
 val md_theme_tertiaryFixedDim = Color(0xFFA3CDDC)
 val md_theme_onTertiaryFixed = Color(0xFF001F27)
 val md_theme_onTertiaryFixedVariant = Color(0xFF224C58)
+
+// Bidirectional memo reference accent color (light / dark)
+val memoReferenceLinkLight = Color(0xFF4A78D6)
+val memoReferenceLinkDark = Color(0xFF82AAFF)

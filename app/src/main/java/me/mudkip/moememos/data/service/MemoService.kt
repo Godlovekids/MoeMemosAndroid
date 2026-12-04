@@ -33,6 +33,10 @@ class MemoService @Inject constructor(
         accountService.getRepository().observeMemos()
     }
 
+    val archivedMemos: Flow<List<MemoEntity>> = accountService.currentAccount.flatMapLatest {
+        accountService.getRepository().observeArchivedMemos()
+    }
+
     suspend fun sync(force: Boolean): ApiResponse<Unit> {
         return syncMutex.withLock {
             val now = System.currentTimeMillis()

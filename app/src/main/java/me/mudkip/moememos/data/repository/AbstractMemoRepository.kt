@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.flowOf
 import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.data.model.MemoLocation
@@ -39,6 +40,8 @@ abstract class AbstractMemoRepository {
     abstract suspend fun getCurrentUser(): ApiResponse<User>
 
     open fun observeMemos(): Flow<List<MemoEntity>> = emptyFlow()
+
+    open fun observeArchivedMemos(): Flow<List<MemoEntity>> = flowOf(emptyList())
 
     open suspend fun cacheResourceFile(identifier: String, downloadedUri: Uri): ApiResponse<Unit> {
         return ApiResponse.Success(Unit)

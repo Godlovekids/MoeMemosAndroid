@@ -18,6 +18,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import me.mudkip.moememos.R
@@ -28,6 +29,8 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.ui.media.MediaViewerActivity
 import me.mudkip.moememos.util.extractPreviewContent
+import me.mudkip.moememos.util.toPlainSummary
+import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import java.net.URLEncoder
 import kotlin.math.ceil
@@ -39,7 +42,8 @@ fun MemoContent(
     checkboxChange: (checked: Boolean, startOffset: Int, endOffset: Int) -> Unit = { _, _, _ -> },
     onViewMore: (() -> Unit)? = null,
     selectable: Boolean = false,
-    onTagClick: ((String) -> Unit)? = null
+    onTagClick: ((String) -> Unit)? = null,
+    onMemoClick: ((String) -> Unit)? = null,
 ) {
     val rootNavController = LocalRootNavController.current
     val (text, previewed) = remember(memo.content, previewMode) {
@@ -66,7 +70,8 @@ fun MemoContent(
             imageBaseUrl = LocalUserState.current.host,
             checkboxChange = checkboxChange,
             selectable = selectable,
-            onTagClick = handleTagClick
+            onTagClick = handleTagClick,
+            onMemoClick = onMemoClick,
         )
 
         MemoResourceContent(memo)
@@ -89,6 +94,18 @@ fun MemoContent(
 fun MemoResourceContent(memo: MemoRepresentable) {
     val cols = 3
     val context = LocalContext.current
+    val memosViewModel = LocalMemos.current
+    val refPrefix = stringResource(R.string.reference_label)
+    val deletedLabel = stringResource(R.string.memo_deleted)
+    val captionText = remember(memo.content, memosViewModel.relationsIndex, refPrefix, deletedLabel) {
+        toPlainSummary(
+            text = memo.content,
+            resolveContent = { id -> memosViewModel.findMemo(id)?.content },
+            refPrefix = refPrefix,
+            deletedLabel = deletedLabel,
+            collapseWhitespace = false,
+        )
+    }
     val imageList = memo.resources.filter { it.mimeType?.startsWith("image/") == true }
     val imageUrls = remember(imageList) {
         imageList.map { resource -> resource.localUri ?: resource.uri }
@@ -113,7 +130,7 @@ fun MemoResourceContent(memo: MemoRepresentable) {
                                         Intent(context, MediaViewerActivity::class.java).apply {
                                             putExtra(MediaViewerActivity.EXTRA_IMAGE_URLS, imageUrls.toTypedArray())
                                             putExtra(MediaViewerActivity.EXTRA_INITIAL_INDEX, index)
-                                            putExtra(MediaViewerActivity.EXTRA_CAPTION, memo.content)
+                                            putExtra(MediaViewerActivity.EXTRA_CAPTION, captionText)
                                         }
                                     )
                                 }

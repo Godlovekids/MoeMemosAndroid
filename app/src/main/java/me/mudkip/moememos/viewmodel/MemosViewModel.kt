@@ -37,6 +37,8 @@ import me.mudkip.moememos.data.service.AccountService
 import me.mudkip.moememos.data.service.MemoService
 import me.mudkip.moememos.ext.getErrorMessage
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.util.MemoRelationsIndex
+import me.mudkip.moememos.util.buildMemoRelationsIndex
 import me.mudkip.moememos.widget.WidgetUpdater
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -50,6 +52,10 @@ class MemosViewModel @Inject constructor(
 ) : ViewModel() {
 
     var memos = mutableStateListOf<MemoEntity>()
+        private set
+    var archivedMemos = mutableStateListOf<MemoEntity>()
+        private set
+    var relationsIndex by mutableStateOf(MemoRelationsIndex())
         private set
     var tags = mutableStateListOf<String>()
         private set
@@ -74,6 +80,18 @@ class MemosViewModel @Inject constructor(
             .onEach { matrix = calculateMatrix() }
             .launchIn(viewModelScope)
 
+        snapshotFlow { memos.toList() to archivedMemos.toList() }
+            .onEach { (active, archived) ->
+                relationsIndex = buildMemoRelationsIndex(active, archived)
+            }
+            .launchIn(viewModelScope)
+
+        viewModelScope.launch {
+            memoService.archivedMemos.collectLatest { latestArchived ->
+                applyArchivedMemos(latestArchived)
+            }
+        }
+
         viewModelScope.launch {
             try {
                 loadMemosSnapshot()
@@ -96,13 +114,20 @@ class MemosViewModel @Inject constructor(
     }
 
     private suspend fun loadMemosSnapshot() {
-        when (val response = memoService.getRepository().listMemos()) {
+        val repository = memoService.getRepository()
+        when (val response = repository.listMemos()) {
             is ApiResponse.Success -> {
                 applyMemos(response.data)
             }
             else -> {
                 errorMessage = response.getErrorMessage()
             }
+        }
+        when (val archivedResponse = repository.listArchivedMemos()) {
+            is ApiResponse.Success -> {
+                applyArchivedMemos(archivedResponse.data)
+            }
+            else -> Unit
         }
     }
 
@@ -119,6 +144,17 @@ class MemosViewModel @Inject constructor(
         memos.addAll(latestMemos)
         errorMessage = null
     }
+
+    private fun applyArchivedMemos(latestArchived: List<MemoEntity>) {
+        archivedMemos.clear()
+        archivedMemos.addAll(latestArchived)
+    }
+
+    fun findMemo(identifier: String): MemoEntity? = relationsIndex.findMemo(identifier)
+
+    fun outgoingReferenceIds(memoIdentifier: String): List<String> = relationsIndex.outgoingIds(memoIdentifier)
+
+    fun incomingReferenceIds(memoIdentifier: String): List<String> = relationsIndex.incomingIds(memoIdentifier)
 
     suspend fun loadMemos(syncAfterLoad: Boolean = true) = withContext(viewModelScope.coroutineContext) {
         if (syncAfterLoad) {

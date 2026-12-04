@@ -1,6 +1,7 @@
 package me.mudkip.moememos.ui.component
 
 import android.net.Uri
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
@@ -12,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -21,6 +23,7 @@ import androidx.compose.ui.text.LinkInteractionListener
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
@@ -38,9 +41,16 @@ import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.utils.EntityConverter
+import me.mudkip.moememos.ui.theme.memoReferenceLinkDark
+import me.mudkip.moememos.ui.theme.memoReferenceLinkLight
+import me.mudkip.moememos.util.MEMO_LINK_DISPLAY_TEXT
+import me.mudkip.moememos.util.MEMO_LINK_PREFIX
 import me.mudkip.moememos.util.findCustomTagMatches
+import me.mudkip.moememos.util.findMemoReferenceMatches
 import me.mudkip.moememos.util.getCustomTagName
 import me.mudkip.moememos.util.isCustomTagSupportedNode
+import me.mudkip.moememos.util.parseMemoIdFromUri
+import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.getTextInNode
 import com.mikepenz.markdown.m3.Markdown as M3Markdown
@@ -54,6 +64,7 @@ fun Markdown(
     checkboxChange: ((checked: Boolean, startOffset: Int, endOffset: Int) -> Unit)? = null,
     selectable: Boolean = false,
     onTagClick: ((tag: String) -> Unit)? = null,
+    onMemoClick: ((memoId: String) -> Unit)? = null,
 ) {
     fun withOptionalTextAlign(style: TextStyle): TextStyle {
         return if (textAlign == null) style else style.copy(textAlign = textAlign)
@@ -73,14 +84,43 @@ fun Markdown(
             textDecoration = TextDecoration.Underline,
         )
     )
-    val tagLinkListener = remember(uriHandler, onTagClick) {
+    val memoLinkColor = if (isSystemInDarkTheme()) memoReferenceLinkDark else memoReferenceLinkLight
+    val memoLinkStyle = TextLinkStyles(
+        style = SpanStyle(
+            color = memoLinkColor,
+            fontWeight = FontWeight.Medium,
+            textDecoration = TextDecoration.None,
+        )
+    )
+    val tagLinkListener = remember(uriHandler, onTagClick, onMemoClick) {
         LinkInteractionListener { link ->
             val url = (link as? LinkAnnotation.Url)?.url ?: return@LinkInteractionListener
             if (url.startsWith(TAG_LINK_PREFIX)) {
                 onTagClick?.invoke(Uri.decode(url.removePrefix(TAG_LINK_PREFIX)))
                 return@LinkInteractionListener
             }
+            val memoId = parseMemoIdFromUri(url)
+            if (memoId != null) {
+                onMemoClick?.invoke(memoId)
+                return@LinkInteractionListener
+            }
             uriHandler.openUri(url)
+        }
+    }
+    val interceptedUriHandler = remember(uriHandler, onTagClick, onMemoClick) {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                if (uri.startsWith(TAG_LINK_PREFIX)) {
+                    onTagClick?.invoke(Uri.decode(uri.removePrefix(TAG_LINK_PREFIX)))
+                    return
+                }
+                val memoId = parseMemoIdFromUri(uri)
+                if (memoId != null) {
+                    onMemoClick?.invoke(memoId)
+                    return
+                }
+                uriHandler.openUri(uri)
+            }
         }
     }
     val imageTransformer = remember(imageBaseUrl) {
@@ -122,6 +162,24 @@ fun Markdown(
             annotator = markdownAnnotator(
                 config = markdownAnnotatorConfig(eolAsNewLine = true),
                 annotate = { content, child ->
+                    if (child.type == MarkdownElementTypes.INLINE_LINK) {
+                        val linkSource = child.getTextInNode(content).toString()
+                        val refMatch = findMemoReferenceMatches(linkSource)
+                            .singleOrNull { it.start == 0 && it.endExclusive == linkSource.length }
+                        if (refMatch != null) {
+                            withLink(
+                                LinkAnnotation.Url(
+                                    url = MEMO_LINK_PREFIX + refMatch.memoId,
+                                    styles = memoLinkStyle,
+                                    linkInteractionListener = tagLinkListener,
+                                )
+                            ) {
+                                append(MEMO_LINK_DISPLAY_TEXT)
+                            }
+                            return@markdownAnnotator true
+                        }
+                        return@markdownAnnotator false
+                    }
                     if (child.type != MarkdownTokenTypes.TEXT) {
                         return@markdownAnnotator false
                     }
@@ -202,12 +260,14 @@ fun Markdown(
         )
     }
 
-    if (selectable) {
-        SelectionContainer {
+    CompositionLocalProvider(LocalUriHandler provides interceptedUriHandler) {
+        if (selectable) {
+            SelectionContainer {
+                markdownContent()
+            }
+        } else {
             markdownContent()
         }
-    } else {
-        markdownContent()
     }
 }
 

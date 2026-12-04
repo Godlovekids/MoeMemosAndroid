@@ -35,6 +35,12 @@ class LocalDatabaseRepository(
         }
     }
 
+    override fun observeArchivedMemos(): Flow<List<MemoEntity>> {
+        return memoDao.observeArchivedMemos(accountKey).map { memos ->
+            memos.map { it.toMemoEntity() }
+        }
+    }
+
     override suspend fun listMemos(): ApiResponse<List<MemoEntity>> {
         return try {
             val memos = memoDao.getAllMemos(accountKey).map { withResources(it) }

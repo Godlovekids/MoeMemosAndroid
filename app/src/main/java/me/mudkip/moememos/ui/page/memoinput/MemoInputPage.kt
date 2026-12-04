@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
 import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -26,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -49,6 +51,9 @@ import me.mudkip.moememos.data.model.ShareContent
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
 import me.mudkip.moememos.ext.suspendOnErrorMessage
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.ui.theme.memoReferenceLinkDark
+import me.mudkip.moememos.ui.theme.memoReferenceLinkLight
+import me.mudkip.moememos.util.buildEditorReferenceLabel
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
@@ -89,10 +94,30 @@ fun MemoInputPage(
         restore = { MemoLocationChange(Json.decodeFromString<MemoLocation?>(it)) }
     )) { mutableStateOf(MemoLocationChange(memo?.location)) }
     var showLocationDialog by rememberSaveable { mutableStateOf(false) }
+    var showReferencePicker by remember { mutableStateOf(false) }
+    var atTriggerIndex by remember { mutableStateOf<Int?>(null) }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
     var tagMenuExpanded by remember { mutableStateOf(false) }
     var photoImageUri by remember { mutableStateOf<Uri?>(null) }
     var showExitConfirmation by remember { mutableStateOf(false) }
+
+    val isLocalAccount = currentAccount is Account.Local
+    val referenceHighlightColor = if (isSystemInDarkTheme()) memoReferenceLinkDark else memoReferenceLinkLight
+    val deletedMemoLabel = stringResource(R.string.memo_deleted)
+    val referenceFallbackLabel = stringResource(R.string.reference_label)
+    val relationsIndex = memosViewModel.relationsIndex
+    val referenceVisualTransformation = remember(relationsIndex, referenceHighlightColor, deletedMemoLabel, referenceFallbackLabel) {
+        MemoReferenceVisualTransformation(
+            resolveLabel = { refId ->
+                buildEditorReferenceLabel(
+                    targetContent = relationsIndex.findMemo(refId)?.content,
+                    deletedLabel = deletedMemoLabel,
+                    emptyLabel = referenceFallbackLabel,
+                )
+            },
+            highlightColor = referenceHighlightColor,
+        )
+    }
 
     val defaultVisibility = userStateViewModel.currentUser?.defaultVisibility ?: MemoVisibility.PRIVATE
     var currentVisibility by rememberSaveable { mutableStateOf(memo?.visibility ?: defaultVisibility) }
@@ -276,6 +301,11 @@ fun MemoInputPage(
                 },
                 showLocation = initialized && (currentAccount is Account.Local || currentAccount is Account.MemosV1),
                 onLocationClick = { showLocationDialog = true },
+                showMemoReference = initialized && isLocalAccount,
+                onMemoReferenceClick = {
+                    atTriggerIndex = null
+                    showReferencePicker = true
+                },
                 onFormat = { format ->
                     text = applyMarkdownFormatToText(text, format)
                 }
@@ -289,12 +319,22 @@ fun MemoInputPage(
             modifier = Modifier.padding(innerPadding),
             text = text,
             onTextChange = { updated ->
+                val normalized = normalizeReferenceEdit(text, updated)
+                if (isLocalAccount) {
+                    val triggerIndex = detectAtTrigger(text, normalized)
+                    if (triggerIndex != null) {
+                        text = normalized
+                        atTriggerIndex = triggerIndex
+                        showReferencePicker = true
+                        return@MemoInputEditor
+                    }
+                }
                 if (
-                    text.text != updated.text &&
-                    updated.selection.start == updated.selection.end &&
-                    updated.text.length == text.text.length + 1 &&
-                    updated.selection.start > 0 &&
-                    updated.text[updated.selection.start - 1] == '\n'
+                    text.text != normalized.text &&
+                    normalized.selection.start == normalized.selection.end &&
+                    normalized.text.length == text.text.length + 1 &&
+                    normalized.selection.start > 0 &&
+                    normalized.text[normalized.selection.start - 1] == '\n'
                 ) {
                     val handled = handleEnterInText(text)
                     if (handled != null) {
@@ -302,7 +342,7 @@ fun MemoInputPage(
                         return@MemoInputEditor
                     }
                 }
-                text = updated
+                text = normalized
             },
             focusRequester = focusRequester,
             validMimeTypePrefixes = validMimeTypePrefixes,
@@ -312,7 +352,33 @@ fun MemoInputPage(
             uploadResources = viewModel.uploadResources.toList(),
             inputViewModel = viewModel,
             location = locationState.value,
-            onLocationClick = { showLocationDialog = true }
+            onLocationClick = { showLocationDialog = true },
+            visualTransformation = referenceVisualTransformation,
+        )
+    }
+
+    if (showReferencePicker) {
+        MemoReferencePickerSheet(
+            memos = memosViewModel.memos.toList(),
+            excludeMemoId = autosaveIdentifier ?: memoIdentifier ?: baseline?.identifier,
+            resolveMemoContent = { refId -> memosViewModel.findMemo(refId)?.content },
+            onSelect = { selectedMemo ->
+                text = insertMemoReference(text, selectedMemo.identifier, atTriggerIndex)
+                showReferencePicker = false
+                atTriggerIndex = null
+                coroutineScope.launch {
+                    delay(150)
+                    runCatching { focusRequester.requestFocus() }
+                }
+            },
+            onDismiss = {
+                showReferencePicker = false
+                atTriggerIndex = null
+                coroutineScope.launch {
+                    delay(150)
+                    runCatching { focusRequester.requestFocus() }
+                }
+            },
         )
     }
 

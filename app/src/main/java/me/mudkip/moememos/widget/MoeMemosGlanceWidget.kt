@@ -63,6 +63,7 @@ import me.mudkip.moememos.data.service.MemoService
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.util.AppLanguage
 import me.mudkip.moememos.util.hasCustomTag
+import me.mudkip.moememos.util.toPlainSummary
 import timber.log.Timber
 import java.time.Instant
 
@@ -100,6 +101,7 @@ class MoeMemosGlanceWidget : GlanceAppWidget() {
     @Composable
     private fun WidgetContent(context: Context, memoService: MemoService, prefs: Preferences, openInEditor: Boolean) {
         var memos by remember { mutableStateOf<List<MemoEntity>>(emptyList()) }
+        var memoContentById by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
         var isLoading by remember { mutableStateOf(true) }
         var error by remember { mutableStateOf<String?>(null) }
 
@@ -112,7 +114,14 @@ class MoeMemosGlanceWidget : GlanceAppWidget() {
             withContext(Dispatchers.IO) {
                 try {
                     isLoading = true
-                    memoService.getRepository().listMemos().suspendOnSuccess {
+                    val repo = memoService.getRepository()
+                    val lookup = HashMap<String, String>()
+                    repo.listArchivedMemos().suspendOnSuccess {
+                        data.forEach { lookup[it.identifier] = it.content }
+                    }
+                    repo.listMemos().suspendOnSuccess {
+                        data.forEach { lookup[it.identifier] = it.content }
+                        memoContentById = lookup
                         // Filter and sort memos
                         val filteredMemos = data.filter { memo ->
                             val matchesTag = filterTag == null || hasCustomTag(memo.content, filterTag)
@@ -251,7 +260,7 @@ class MoeMemosGlanceWidget : GlanceAppWidget() {
                         itemsIndexed(memos) { index, memo ->
                             val isLastMemo = index == memos.size - 1
 
-                            MemoItem(context, memo, openInEditor, isLastMemo)
+                            MemoItem(context, memo, memoContentById, openInEditor, isLastMemo)
 
                             if (!isLastMemo) {
                                 Spacer(modifier = GlanceModifier.height(2.dp))
@@ -264,7 +273,13 @@ class MoeMemosGlanceWidget : GlanceAppWidget() {
     }
 
     @Composable
-    private fun MemoItem(context: Context, memo: MemoEntity, openInEditor: Boolean, isLastMemo: Boolean = false) {
+    private fun MemoItem(
+        context: Context,
+        memo: MemoEntity,
+        memoContentById: Map<String, String>,
+        openInEditor: Boolean,
+        isLastMemo: Boolean = false,
+    ) {
         // Card-like container with rounded corners
         Box(
             modifier = GlanceModifier
@@ -328,9 +343,17 @@ class MoeMemosGlanceWidget : GlanceAppWidget() {
                 Spacer(modifier = GlanceModifier.height(if (isLastMemo) 4.dp else 8.dp))
                 
                 // Memo content
+                val maxChars = if (isLastMemo) 80 else 100
+                val displayContent = toPlainSummary(
+                    text = memo.content,
+                    resolveContent = { memoContentById[it] },
+                    refPrefix = context.getString(R.string.reference_label),
+                    deletedLabel = context.getString(R.string.memo_deleted),
+                    collapseWhitespace = true,
+                )
                 Text(
-                    text = memo.content.take(if (isLastMemo) 80 else 100) + 
-                           if (memo.content.length > (if (isLastMemo) 80 else 100)) "..." else "",
+                    text = displayContent.take(maxChars) +
+                           if (displayContent.length > maxChars) "..." else "",
                     style = TextStyle(
                         color = GlanceTheme.colors.onSurface,
                         fontSize = 14.sp

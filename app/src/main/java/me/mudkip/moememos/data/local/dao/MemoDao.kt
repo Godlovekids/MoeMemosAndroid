@@ -33,6 +33,14 @@ interface MemoDao {
     """)
     fun observeAllMemos(accountKey: String): Flow<List<MemoWithResources>>
 
+    @Transaction
+    @Query("""
+        SELECT * FROM memos
+        WHERE accountKey = :accountKey AND archived = 1 AND isDeleted = 0
+        ORDER BY date DESC
+    """)
+    fun observeArchivedMemos(accountKey: String): Flow<List<MemoWithResources>>
+
     @Query("SELECT * FROM memos WHERE accountKey = :accountKey")
     suspend fun getAllMemosForSync(accountKey: String): List<MemoEntity>
 

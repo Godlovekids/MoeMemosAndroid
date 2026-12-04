@@ -7,6 +7,7 @@ import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
 
 private const val PREVIEW_UNBREAKABLE_COST = 100
+private const val PREVIEW_MEMO_REFERENCE_COST = 7
 
 /**
  * Default preview budget, measured in display width units rather than characters.
@@ -73,11 +74,24 @@ fun extractPreviewContent(markdownText: String, maxWidth: Int = PREVIEW_MAX_WIDT
         return true
     }
 
+    fun appendMemoReferenceNode(child: ASTNode): Boolean {
+        if (remainingWidth < PREVIEW_MEMO_REFERENCE_COST) {
+            truncated = true
+            return false
+        }
+        result.append(markdownText.substring(child.startOffset, child.endOffset))
+        remainingWidth -= PREVIEW_MEMO_REFERENCE_COST
+        lastAppendKind = PreviewAppendKind.TEXT
+        return true
+    }
+
     lateinit var extractNodeContent: (ASTNode) -> Boolean
     lateinit var extractBlockContent: (ASTNode) -> Boolean
 
     extractNodeContent = { child ->
-        if (isUnbreakablePreviewNode(child)) {
+        if (isMemoReferenceInlineLink(child, markdownText)) {
+            appendMemoReferenceNode(child)
+        } else if (isUnbreakablePreviewNode(child)) {
             appendUnbreakableNode(child)
         } else if (child.children.isEmpty()) {
             appendNodeText(child)
@@ -222,6 +236,12 @@ private fun isUnbreakablePreviewNode(node: ASTNode): Boolean {
         node.type == MarkdownTokenTypes.HORIZONTAL_RULE ||
         node.type == MarkdownElementTypes.LINK_DEFINITION ||
         node.type.toString().contains("HTML")
+}
+
+private fun isMemoReferenceInlineLink(node: ASTNode, markdownText: String): Boolean {
+    if (node.type != MarkdownElementTypes.INLINE_LINK) return false
+    val slice = markdownText.substring(node.startOffset, node.endOffset)
+    return slice.startsWith("[MEMO]($MEMO_LINK_PREFIX") && slice.endsWith(")")
 }
 
 private fun isPreviewWhitespaceToken(node: ASTNode): Boolean {

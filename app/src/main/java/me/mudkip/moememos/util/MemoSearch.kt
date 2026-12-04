@@ -3,7 +3,7 @@ package me.mudkip.moememos.util
 import me.mudkip.moememos.data.local.entity.MemoEntity
 
 fun memoMatchesSearch(content: String, query: String?): Boolean =
-    query.isNullOrEmpty() || content.contains(query, ignoreCase = true)
+    query.isNullOrEmpty() || stripMemoReferences(content).contains(query, ignoreCase = true)
 
 /** Archived memos to append to search results; empty unless enabled AND a query is typed. */
 fun archivedSearchResults(

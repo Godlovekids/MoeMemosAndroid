@@ -201,4 +201,19 @@
     <string name="sync_resource_failed">同步资源失败</string>
     <string name="sync_delete_resource_failed">删除服务器上的资源失败</string>
     <string name="attachment_upload_failed">同步期间一个或多个附件上传失败</string>
+
+    <!-- Bidirectional memo links -->
+    <string name="link_memo">关联笔记</string>
+    <string name="select_linked_memo">选择关联的笔记</string>
+    <string name="memo_detail">笔记详情</string>
+    <string name="reference_count">引用 %1$d 条</string>
+    <string name="referenced_by_count">被引用 %1$d 条</string>
+    <string name="referencing_following_memos">引用以下 %1$d 条笔记</string>
+    <string name="referencing_following_memo_one">引用以下 1 条笔记</string>
+    <string name="referenced_by_following_memos">被以下 %1$d 条笔记引用</string>
+    <string name="referenced_by_following_memo_one">被以下 1 条笔记引用</string>
+    <string name="memo_deleted">笔记已删除</string>
+    <string name="reference_label">引用</string>
+    <string name="only_references_summary">[引用了 %1$d 条笔记]</string>
+    <string name="no_matching_memos">没有找到匹配的笔记</string>
 </resources>

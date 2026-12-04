@@ -57,6 +57,7 @@ import me.mudkip.moememos.ext.navigateToMemoEditor
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
+import me.mudkip.moememos.util.toPlainSummary
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 
@@ -67,11 +68,32 @@ fun MemosCard(
     editGesture: MemoEditGesture = MemoEditGesture.NONE,
     previewMode: Boolean = false,
     showSyncStatus: Boolean = false,
-    onTagClick: ((String) -> Unit)? = null
+    onTagClick: ((String) -> Unit)? = null,
+    onMemoLinkClick: ((String) -> Unit)? = null,
+    onOpenOutgoingRelations: (() -> Unit)? = null,
+    onOpenIncomingRelations: (() -> Unit)? = null,
+    showRelationsFooter: Boolean = true,
 ) {
     val memosViewModel = LocalMemos.current
     val rootNavController = LocalRootNavController.current
+    val relationSheetController = LocalMemoRelationSheetController.current
     val scope = rememberCoroutineScope()
+    val relationsIndex = memosViewModel.relationsIndex
+    val outgoingIds = remember(relationsIndex, memo.identifier) {
+        relationsIndex.outgoingIds(memo.identifier)
+    }
+    val incomingIds = remember(relationsIndex, memo.identifier) {
+        relationsIndex.incomingIds(memo.identifier)
+    }
+    val handleMemoLinkClick: (String) -> Unit = onMemoLinkClick ?: { targetId ->
+        relationSheetController?.openFocus(targetId)
+    }
+    val handleOpenOutgoing: () -> Unit = onOpenOutgoingRelations ?: {
+        relationSheetController?.openOutgoing(memo.identifier)
+    }
+    val handleOpenIncoming: () -> Unit = onOpenIncomingRelations ?: {
+        relationSheetController?.openIncoming(memo.identifier)
+    }
 
     val cardModifier = Modifier
         .padding(horizontal = 15.dp, vertical = 10.dp)
@@ -170,8 +192,20 @@ fun MemosCard(
                 onViewMore = {
                     onClick(memo)
                 },
-                onTagClick = onTagClick
+                onTagClick = onTagClick,
+                onMemoClick = handleMemoLinkClick,
             )
+
+            if (showRelationsFooter && (outgoingIds.isNotEmpty() || incomingIds.isNotEmpty())) {
+                MemoRelationsFooter(
+                    memoId = memo.identifier,
+                    outgoingIds = outgoingIds,
+                    incomingIds = incomingIds,
+                    findMemo = { id -> relationsIndex.findMemo(id) },
+                    onOpenOutgoing = handleOpenOutgoing,
+                    onOpenIncoming = handleOpenIncoming,
+                )
+            }
         }
     }
 }
@@ -187,9 +221,21 @@ fun MemosCardActionButton(
     val userStateViewModel = LocalUserState.current
     val currentAccount by userStateViewModel.currentAccount.collectAsStateWithLifecycle()
     val rootNavController = LocalRootNavController.current
+    val relationSheetController = LocalMemoRelationSheetController.current
     val scope = rememberCoroutineScope()
     var showDeleteDialog by remember { mutableStateOf(false) }
     val memoLabel = stringResource(R.string.memo)
+    val refPrefix = stringResource(R.string.reference_label)
+    val deletedLabel = stringResource(R.string.memo_deleted)
+    val shareableContent = remember(memo.content, memosViewModel.relationsIndex, refPrefix, deletedLabel) {
+        toPlainSummary(
+            text = memo.content,
+            resolveContent = { id -> memosViewModel.findMemo(id)?.content },
+            refPrefix = refPrefix,
+            deletedLabel = deletedLabel,
+            collapseWhitespace = false,
+        )
+    }
 
     Box {
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { menuExpanded = true }) {
@@ -232,6 +278,8 @@ fun MemosCardActionButton(
             DropdownMenuItem(
                 text = { Text(R.string.edit.string) },
                 onClick = {
+                    menuExpanded = false
+                    relationSheetController?.dismiss()
                     rootNavController.navigateToMemoEditor(memo.identifier)
                 },
                 leadingIcon = {
@@ -245,7 +293,7 @@ fun MemosCardActionButton(
                 onClick = {
                     val sendIntent = Intent().apply {
                         action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, memo.content)
+                        putExtra(Intent.EXTRA_TEXT, shareableContent)
                         type = "text/plain"
                     }
                     val shareIntent = Intent.createChooser(sendIntent, null)
@@ -261,7 +309,7 @@ fun MemosCardActionButton(
                 text = { Text(R.string.copy.string) },
                 onClick = {
                     clipboardManager?.setPrimaryClip(
-                        ClipData.newPlainText(memoLabel, memo.content)
+                        ClipData.newPlainText(memoLabel, shareableContent)
                     )
                     menuExpanded = false
                 },

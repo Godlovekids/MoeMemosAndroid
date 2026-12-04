@@ -24,4 +24,11 @@ class MemoSearchTest {
     }
     @Test fun enabled_matchesCaseInsensitive_excludesDeletedAndActive() =
         assertEquals(listOf("1"), archivedSearchResults(list, "BATTERY", true).map { it.identifier })
+
+    @Test fun memoMatchesSearch_ignoresHiddenReferenceUuid() {
+        val content = "今天心情不错 ${buildMemoReferenceToken("abcdef01-2345-6789-abcd-ef0123456789")}"
+        assertTrue(memoMatchesSearch(content, "心情"))
+        assertEquals(false, memoMatchesSearch(content, "abcdef01"))
+        assertEquals(false, memoMatchesSearch(content, "moememos"))
+    }
 }

@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.outlined.FormatListBulleted
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.Attachment
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
@@ -57,6 +58,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.PopupProperties
@@ -149,6 +151,8 @@ internal fun MemoInputBottomBar(
     onFormat: (MarkdownFormat) -> Unit,
     showLocation: Boolean = false,
     onLocationClick: () -> Unit = {},
+    showMemoReference: Boolean = false,
+    onMemoReferenceClick: () -> Unit = {},
 ) {
     val scrollState = rememberScrollState()
 
@@ -230,6 +234,12 @@ internal fun MemoInputBottomBar(
                     }
                 }
 
+                if (showMemoReference) {
+                    ActionIconButton(label = stringResource(R.string.link_memo), onClick = onMemoReferenceClick) {
+                        Icon(Icons.Outlined.AlternateEmail, contentDescription = stringResource(R.string.link_memo))
+                    }
+                }
+
                 ActionIconButton(label = stringResource(R.string.add_task), onClick = onToggleTodoItem) {
                     Icon(Icons.Outlined.CheckBox, contentDescription = stringResource(R.string.add_task))
                 }
@@ -273,6 +283,7 @@ internal fun MemoInputEditor(
     inputViewModel: MemoInputViewModel,
     location: MemoLocation? = null,
     onLocationClick: () -> Unit = {},
+    visualTransformation: VisualTransformation = VisualTransformation.None,
 ) {
     val imageResources = remember(uploadResources) {
         uploadResources.filter { it.mimeType?.startsWith("image/") == true }
@@ -319,6 +330,7 @@ internal fun MemoInputEditor(
             value = text,
             label = { Text(R.string.any_thoughts.string) },
             onValueChange = onTextChange,
+            visualTransformation = visualTransformation,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences)
         )
 

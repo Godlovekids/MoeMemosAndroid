@@ -2,7 +2,11 @@ package me.mudkip.moememos.data.local
 
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.data.model.MemoLocation
+import me.mudkip.moememos.data.model.MemoVisibility
+import me.mudkip.moememos.util.buildMemoReferenceToken
+import me.mudkip.moememos.util.buildMemoRelationsIndex
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -184,5 +188,40 @@ class LocalBackupArchiveTest {
         assertThrows(InterruptedException::class.java) {
             LocalBackupArchive.write(sample(), ByteArrayOutputStream()) { throw InterruptedException() }
         }
+    }
+
+    @Test fun memoReferencesSurviveBackupRoundTrip() {
+        val idA = "memo-a-uuid"
+        val idB = "memo-b-uuid"
+        val idC = "memo-c-uuid"
+        val memoA = LocalBackupMemo(idA, "memos/0.md", date, date, "PRIVATE", false, false)
+        val memoB = LocalBackupMemo(idB, "memos/1.md", date, date, "PRIVATE", false, true)
+        val memoC = LocalBackupMemo(idC, "memos/2.md", date, date, "PRIVATE", false, false)
+        val contentC = "关联 ${buildMemoReferenceToken(idA)} 和 ${buildMemoReferenceToken(idB)}"
+        val backup = LocalBackupData(
+            LocalBackupManifest(exportedAt = date, memos = listOf(memoA, memoB, memoC), attachments = emptyList()),
+            mapOf("memos/0.md" to "笔记 A", "memos/1.md" to "笔记 B（归档）", "memos/2.md" to contentC),
+            emptyMap(),
+        )
+
+        val restored = read(write(backup))
+        val entities = restored.manifest.memos.map { m ->
+            MemoEntity(
+                identifier = m.id,
+                accountKey = "local",
+                content = restored.contents.getValue(m.contentFile),
+                date = Instant.parse(m.createdAt),
+                visibility = MemoVisibility.valueOf(m.visibility),
+                pinned = m.pinned,
+                archived = m.archived,
+            )
+        }
+        val index = buildMemoRelationsIndex(
+            activeMemos = entities.filterNot { it.archived },
+            archivedMemos = entities.filter { it.archived },
+        )
+        assertEquals(listOf(idA, idB), index.outgoingIds(idC))
+        assertEquals(listOf(idC), index.incomingIds(idA))
+        assertEquals(listOf(idC), index.incomingIds(idB))
     }
 }

@@ -22,6 +22,9 @@ import me.mudkip.moememos.MainActivity
 import me.mudkip.moememos.data.model.ShareContent
 import me.mudkip.moememos.ext.navigateToMemoEditor
 import me.mudkip.moememos.ext.string
+import me.mudkip.moememos.ui.component.LocalMemoRelationSheetController
+import me.mudkip.moememos.ui.component.MemoRelationSheetController
+import me.mudkip.moememos.ui.component.MemoRelationSheetHost
 import me.mudkip.moememos.ui.page.account.AccountPage
 import me.mudkip.moememos.ui.page.account.AddAccountPage
 import me.mudkip.moememos.ui.page.login.LoginPage
@@ -61,8 +64,15 @@ fun Navigation() {
         }
     }
     var shareContent by remember { mutableStateOf<ShareContent?>(null) }
+    val relationSheetController = remember { MemoRelationSheetController() }
+    LaunchedEffect(currentHost) {
+        relationSheetController.dismiss()
+    }
 
-    CompositionLocalProvider(LocalRootNavController provides navController) {
+    CompositionLocalProvider(
+        LocalRootNavController provides navController,
+        LocalMemoRelationSheetController provides relationSheetController,
+    ) {
         MoeMemosTheme {
             MemosNavHost(
                 navController = navController,
@@ -124,6 +134,7 @@ fun Navigation() {
                     }
                 }
             }
+            MemoRelationSheetHost(controller = relationSheetController)
         }
     }
 

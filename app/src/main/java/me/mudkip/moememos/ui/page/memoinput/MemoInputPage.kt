@@ -10,8 +10,11 @@ import androidx.activity.result.contract.ActivityResultContracts.PickMultipleVis
 import androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia
 import androidx.activity.result.contract.ActivityResultContracts.TakePicture
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -27,6 +30,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -53,13 +58,19 @@ import me.mudkip.moememos.ext.suspendOnErrorMessage
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.theme.memoReferenceLinkDark
 import me.mudkip.moememos.ui.theme.memoReferenceLinkLight
+import me.mudkip.moememos.ui.theme.memoTagTextDark
+import me.mudkip.moememos.ui.theme.memoTagTextLight
 import me.mudkip.moememos.util.buildEditorReferenceLabel
 import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import me.mudkip.moememos.viewmodel.MemoInputViewModel
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private const val MaxSelectableImages = 100
+private val EditHeaderDateFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @Composable
 fun MemoInputPage(
@@ -68,6 +79,7 @@ fun MemoInputPage(
     shareContent: ShareContent? = null
 ) {
     val focusRequester = remember { FocusRequester() }
+    val anchorTracker = remember { TagAnchorTracker() }
     val coroutineScope = rememberCoroutineScope()
     val snackbarState = remember { SnackbarHostState() }
     val navController = LocalRootNavController.current
@@ -97,16 +109,31 @@ fun MemoInputPage(
     var showReferencePicker by remember { mutableStateOf(false) }
     var atTriggerIndex by remember { mutableStateOf<Int?>(null) }
     var visibilityMenuExpanded by remember { mutableStateOf(false) }
-    var tagMenuExpanded by remember { mutableStateOf(false) }
     var photoImageUri by remember { mutableStateOf<Uri?>(null) }
     var showExitConfirmation by remember { mutableStateOf(false) }
 
     val isLocalAccount = currentAccount is Account.Local
-    val referenceHighlightColor = if (isSystemInDarkTheme()) memoReferenceLinkDark else memoReferenceLinkLight
+    val darkTheme = isSystemInDarkTheme()
+    val referenceHighlightColor = if (darkTheme) memoReferenceLinkDark else memoReferenceLinkLight
+    val tagHighlightColor = if (darkTheme) memoTagTextDark else memoTagTextLight
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    val editorMarkdownStyle = remember(onSurfaceColor) {
+        EditorMarkdownStyle(
+            syntaxColor = onSurfaceColor.copy(alpha = 0.28f),
+            listMarkerColor = onSurfaceColor.copy(alpha = 0.78f),
+        )
+    }
     val deletedMemoLabel = stringResource(R.string.memo_deleted)
     val referenceFallbackLabel = stringResource(R.string.reference_label)
     val relationsIndex = memosViewModel.relationsIndex
-    val referenceVisualTransformation = remember(relationsIndex, referenceHighlightColor, deletedMemoLabel, referenceFallbackLabel) {
+    val referenceVisualTransformation = remember(
+        relationsIndex,
+        referenceHighlightColor,
+        tagHighlightColor,
+        editorMarkdownStyle,
+        deletedMemoLabel,
+        referenceFallbackLabel,
+    ) {
         MemoReferenceVisualTransformation(
             resolveLabel = { refId ->
                 buildEditorReferenceLabel(
@@ -116,7 +143,20 @@ fun MemoInputPage(
                 )
             },
             highlightColor = referenceHighlightColor,
+            tagHighlightColor = tagHighlightColor,
+            markdownStyle = editorMarkdownStyle,
         )
+    }
+    val currentListState = remember(text) { inspectCurrentListLine(text) }
+    val activeTagQuery = remember(text) { detectActiveTagInput(text) }
+    val suggestedTags = remember(memosViewModel.tags.toList(), activeTagQuery) {
+        if (activeTagQuery == null) emptyList()
+        else filterTagSuggestions(memosViewModel.tags.toList(), activeTagQuery.query)
+    }
+    val transformedTagAnchorOffset = remember(text.text, activeTagQuery?.hashIndex, referenceVisualTransformation) {
+        activeTagQuery?.let { query ->
+            resolveTransformedOffset(text.text, query.hashIndex, referenceVisualTransformation)
+        } ?: 0
     }
 
     val defaultVisibility = userStateViewModel.currentUser?.defaultVisibility ?: MemoVisibility.PRIVATE
@@ -150,6 +190,7 @@ fun MemoInputPage(
             viewModel.flushAutosave(text.text, currentVisibility, tags.toList(), clearDraftOnCreate = shareContent == null, location = locationState.value).suspendOnSuccess {
                 exiting = true
                 memosViewModel.refreshLocalSnapshot()
+                memosViewModel.loadTags()
                 navController.popBackStack()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
@@ -160,6 +201,7 @@ fun MemoInputPage(
         baseline?.let {
             viewModel.editMemo(it.identifier, text.text, currentVisibility, tags.toList(), locationState.value).suspendOnSuccess {
                 memosViewModel.refreshLocalSnapshot()
+                memosViewModel.loadTags()
                 navController.popBackStack()
             }.suspendOnErrorMessage { message ->
                 snackbarState.showSnackbar(message)
@@ -173,6 +215,7 @@ fun MemoInputPage(
             locationState = MemoLocationChange(null)
             viewModel.updateDraft("")
             memosViewModel.refreshLocalSnapshot()
+            memosViewModel.loadTags()
             navController.popBackStack()
         }.suspendOnErrorMessage { message ->
             snackbarState.showSnackbar(message)
@@ -252,8 +295,17 @@ fun MemoInputPage(
         handleExit()
     }
 
+    val timestampHeader = remember(baseline?.date, memoIdentifier) {
+        if (memoIdentifier != null) {
+            baseline?.date?.let { EditHeaderDateFormatter.format(it.atZone(ZoneId.systemDefault())) }
+        } else {
+            null
+        }
+    }
+
     Scaffold(
         modifier = Modifier.imePadding(),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         topBar = {
             MemoInputTopBar(
                 isEditMode = memoIdentifier != null,
@@ -270,17 +322,13 @@ fun MemoInputPage(
                 visibilityMenuExpanded = visibilityMenuExpanded,
                 onVisibilityExpandedChange = { visibilityMenuExpanded = it },
                 onVisibilitySelected = { currentVisibility = it },
-                tags = memosViewModel.tags.toList(),
-                tagMenuExpanded = tagMenuExpanded,
-                onTagExpandedChange = { tagMenuExpanded = it },
                 onHashTagClick = {
-                    text = replaceSelection(text, "#")
-                },
-                onTagSelected = { tag ->
-                    text = replaceSelection(text, "#$tag ")
+                    text = insertHashTag(text)
+                    runCatching { focusRequester.requestFocus() }
                 },
                 onToggleTodoItem = {
                     text = toggleTodoItemInText(text)
+                    runCatching { focusRequester.requestFocus() }
                 },
                 onPickImage = {
                     pickImages.launch(PickVisualMediaRequest(PickVisualMedia.ImageOnly))
@@ -308,53 +356,94 @@ fun MemoInputPage(
                 },
                 onFormat = { format ->
                     text = applyMarkdownFormatToText(text, format)
-                }
+                    runCatching { focusRequester.requestFocus() }
+                },
+                currentListState = currentListState,
+                onToggleBulletList = {
+                    text = applyMarkdownFormatToText(text, MarkdownFormat.BULLET)
+                    runCatching { focusRequester.requestFocus() }
+                },
+                onToggleOrderedList = {
+                    text = applyMarkdownFormatToText(text, MarkdownFormat.NUMBERED)
+                    runCatching { focusRequester.requestFocus() }
+                },
+                onIndentList = {
+                    text = indentListLine(text)
+                    runCatching { focusRequester.requestFocus() }
+                },
+                onOutdentList = {
+                    text = outdentListLine(text)
+                    runCatching { focusRequester.requestFocus() }
+                },
+                dismissPopups = activeTagQuery != null && suggestedTags.isNotEmpty(),
             )
         },
         snackbarHost = {
             SnackbarHost(hostState = snackbarState)
         }
     ) { innerPadding ->
-        MemoInputEditor(
-            modifier = Modifier.padding(innerPadding),
-            text = text,
-            onTextChange = { updated ->
-                val normalized = normalizeReferenceEdit(text, updated)
-                if (isLocalAccount) {
-                    val triggerIndex = detectAtTrigger(text, normalized)
-                    if (triggerIndex != null) {
-                        text = normalized
-                        atTriggerIndex = triggerIndex
-                        showReferencePicker = true
-                        return@MemoInputEditor
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .onGloballyPositioned { coords ->
+                    anchorTracker.overlayOriginInWindow = coords.positionInWindow()
+                },
+        ) {
+            MemoInputEditor(
+                modifier = Modifier.fillMaxSize(),
+                text = text,
+                onTextChange = { updated ->
+                    val normalized = normalizeReferenceEdit(text, updated)
+                    if (isLocalAccount) {
+                        val triggerIndex = detectAtTrigger(text, normalized)
+                        if (triggerIndex != null) {
+                            text = normalized
+                            atTriggerIndex = triggerIndex
+                            showReferencePicker = true
+                            return@MemoInputEditor
+                        }
                     }
-                }
-                if (
-                    text.text != normalized.text &&
-                    normalized.selection.start == normalized.selection.end &&
-                    normalized.text.length == text.text.length + 1 &&
-                    normalized.selection.start > 0 &&
-                    normalized.text[normalized.selection.start - 1] == '\n'
-                ) {
-                    val handled = handleEnterInText(text)
-                    if (handled != null) {
+                    handleListBackspace(text, normalized)?.let { handled ->
                         text = handled
                         return@MemoInputEditor
                     }
-                }
-                text = normalized
-            },
-            focusRequester = focusRequester,
-            validMimeTypePrefixes = validMimeTypePrefixes,
-            onDroppedText = { droppedText ->
-                text = text.copy(text = text.text + droppedText)
-            },
-            uploadResources = viewModel.uploadResources.toList(),
-            inputViewModel = viewModel,
-            location = locationState.value,
-            onLocationClick = { showLocationDialog = true },
-            visualTransformation = referenceVisualTransformation,
-        )
+                    if (isSingleEnterInsertion(text, normalized)) {
+                        val handled = handleEnterInText(text)
+                        if (handled != null) {
+                            text = handled
+                            return@MemoInputEditor
+                        }
+                    }
+                    text = normalized
+                },
+                focusRequester = focusRequester,
+                validMimeTypePrefixes = validMimeTypePrefixes,
+                onDroppedText = { droppedText ->
+                    text = text.copy(text = text.text + droppedText)
+                },
+                uploadResources = viewModel.uploadResources.toList(),
+                inputViewModel = viewModel,
+                location = locationState.value,
+                onLocationClick = { showLocationDialog = true },
+                visualTransformation = referenceVisualTransformation,
+                timestampHeader = timestampHeader,
+                anchorTracker = anchorTracker,
+            )
+
+            if (activeTagQuery != null && suggestedTags.isNotEmpty()) {
+                AnchoredTagSuggestionOverlay(
+                    tags = suggestedTags,
+                    transformedAnchorOffset = transformedTagAnchorOffset,
+                    anchorTracker = anchorTracker,
+                    onTagClick = { selectedTag ->
+                        text = applyTagSuggestion(text, activeTagQuery, selectedTag)
+                        runCatching { focusRequester.requestFocus() }
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
     }
 
     if (showReferencePicker) {
@@ -414,6 +503,7 @@ fun MemoInputPage(
     }
 
     LaunchedEffect(Unit) {
+        memosViewModel.loadTags()
         viewModel.autosaveIdentifier = autosaveIdentifier
         viewModel.uploadResources.clear()
         val initialRow = memo ?: (memoIdentifier ?: autosaveIdentifier)?.let { viewModel.loadMemo(it) }

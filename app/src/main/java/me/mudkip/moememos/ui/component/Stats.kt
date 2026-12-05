@@ -1,74 +1,82 @@
 package me.mudkip.moememos.ui.component
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import me.mudkip.moememos.R
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.viewmodel.LocalMemos
-import me.mudkip.moememos.viewmodel.LocalUserState
-import java.time.LocalDate
-import java.time.OffsetDateTime
-import java.time.temporal.ChronoUnit
 
 @Composable
-fun Stats() {
+fun Stats(
+    onDaysClick: (() -> Unit)? = null,
+) {
     val memosViewModel = LocalMemos.current
-    val userStateViewModel = LocalUserState.current
-    val days = remember(userStateViewModel.currentUser, LocalDate.now()) {
-        userStateViewModel.currentUser?.let { currentUser ->
-                ChronoUnit.DAYS.between(currentUser.startDate.atZone(OffsetDateTime.now().offset).toLocalDate(), LocalDate.now())
-        } ?: 0
-    }
+    val memoCount = memosViewModel.memos.count()
+    val tagCount = memosViewModel.tags.count()
+    val activeDays = memosViewModel.statistics.totalActiveDays
 
     Row(
-        Modifier
-            .padding(20.dp)
+        modifier = Modifier
+            .padding(horizontal = 20.dp, vertical = 10.dp)
             .fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(28.dp),
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                memosViewModel.memos.count().toString(),
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                R.string.memo.string.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.outline
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                memosViewModel.tags.count().toString(),
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                R.string.tag.string.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.outline
-            )
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                days.toString(),
-                style = MaterialTheme.typography.headlineSmall
-            )
-            Text(
-                R.string.day.string.uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.outline
-            )
-        }
+        StatColumn(
+            value = memoCount.toString(),
+            label = R.string.memo.string,
+            modifier = Modifier.weight(1f),
+        )
+        StatColumn(
+            value = tagCount.toString(),
+            label = R.string.tag.string,
+            modifier = Modifier.weight(1f),
+        )
+        StatColumn(
+            value = activeDays.toString(),
+            label = R.string.day.string,
+            modifier = Modifier
+                .weight(1f)
+                .clip(RoundedCornerShape(8.dp))
+                .then(if (onDaysClick != null) Modifier.clickable(onClick = onDaysClick) else Modifier),
+        )
+    }
+}
+
+@Composable
+private fun StatColumn(
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier.padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        Text(
+            text = value,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.outline,
+        )
     }
 }

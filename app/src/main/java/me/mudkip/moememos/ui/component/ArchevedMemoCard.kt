@@ -1,6 +1,5 @@
 package me.mudkip.moememos.ui.component
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,13 +8,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -40,25 +41,37 @@ import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.viewmodel.LocalArchivedMemos
 import me.mudkip.moememos.viewmodel.LocalMemos
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val ArchivedDateTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @Composable
 fun ArchivedMemoCard(
     memo: MemoEntity
 ) {
     val relationSheetController = LocalMemoRelationSheetController.current
+    val formattedDate = remember(memo.date) {
+        ArchivedDateTimeFormatter.format(memo.date.atZone(ZoneId.systemDefault()))
+    }
     Card(
         modifier = Modifier
-            .padding(horizontal = 15.dp, vertical = 10.dp)
-            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
     ) {
         Column {
             Row(
-                modifier = Modifier.padding(start = 15.dp).fillMaxWidth(),
+                modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    DateUtils.getRelativeTimeSpanString(memo.date.toEpochMilli(), System.currentTimeMillis(), DateUtils.SECOND_IN_MILLIS).toString(),
-                    style = MaterialTheme.typography.labelLarge,
+                    formattedDate,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -88,7 +101,11 @@ fun ArchivedMemosCardActionButton(
         .fillMaxSize()
         .wrapContentSize(Alignment.TopEnd)) {
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { menuExpanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = null)
+            Icon(
+                Icons.Filled.MoreHoriz,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+            )
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             DropdownMenuItem(

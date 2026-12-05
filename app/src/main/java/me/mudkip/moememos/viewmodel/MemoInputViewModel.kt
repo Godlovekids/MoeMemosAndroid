@@ -176,4 +176,9 @@ class MemoInputViewModel @Inject constructor(
             uploadResources.removeIf { it.identifier == resourceIdentifier }
         }
     }
+
+    fun resetComposer() {
+        autosaveIdentifier = null
+        uploadResources.clear()
+    }
 }

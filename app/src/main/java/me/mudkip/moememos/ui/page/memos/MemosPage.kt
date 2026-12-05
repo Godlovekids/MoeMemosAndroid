@@ -1,7 +1,9 @@
 package me.mudkip.moememos.ui.page.memos
 
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DrawerState
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.PermanentDrawerSheet
@@ -12,6 +14,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.movableContentOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.navigation.compose.rememberNavController
 import androidx.window.core.layout.WindowSizeClass
 import me.mudkip.moememos.ui.component.SideDrawer
@@ -45,13 +51,24 @@ internal fun MemosNavigationDrawer(
     }
     if (permanent) {
         PermanentNavigationDrawer(
-            drawerContent = { PermanentDrawerSheet { drawerContent(null) } },
+            drawerContent = {
+                PermanentDrawerSheet(
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                ) { drawerContent(null) }
+            },
         ) { navigation(null) }
     } else {
+        val density = LocalDensity.current
+        val containerWidth = with(density) { LocalWindowInfo.current.containerSize.width.toDp() }
+        val modalDrawerWidth = (containerWidth * 0.78f).coerceIn(260.dp, 312.dp)
         ModalNavigationDrawer(
             drawerState = drawerState,
             drawerContent = {
-                ModalDrawerSheet(drawerState = drawerState) { drawerContent(drawerState) }
+                ModalDrawerSheet(
+                    drawerState = drawerState,
+                    drawerContainerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    modifier = Modifier.width(modalDrawerWidth),
+                ) { drawerContent(drawerState) }
             },
         ) { navigation(drawerState) }
     }

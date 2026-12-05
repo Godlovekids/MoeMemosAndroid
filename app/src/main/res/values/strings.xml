@@ -218,4 +218,22 @@
     <string name="reference_label">Reference</string>
     <string name="only_references_summary">[Referenced %1$d memos]</string>
     <string name="no_matching_memos">No matching memos</string>
+
+    <!-- UI redesign & statistics -->
+    <string name="all_memos">All Memos</string>
+    <string name="all_tags">All Tags</string>
+    <string name="stats_month">Month</string>
+    <string name="stats_year">Year</string>
+    <string name="stats_month_summary">%1$d memos · %2$s words · %3$d active days</string>
+    <string name="stats_day_detail">%1$s: %2$d memos · %3$s words</string>
+    <string name="stats_year_memos_unit">memos</string>
+    <string name="stats_year_words_unit">words</string>
+    <string name="stats_year_days_unit">days</string>
+    <string name="stats_empty">No records yet</string>
+    <string name="more_tools">More tools</string>
+    <string name="list_tools">List</string>
+    <string name="bullet_list">Bullet list</string>
+    <string name="numbered_list">Numbered list</string>
+    <string name="indent_list">Indent</string>
+    <string name="outdent_list">Outdent</string>
 </resources>

@@ -120,8 +120,8 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun MoeMemosTheme(
         darkTheme: Boolean = isSystemInDarkTheme(),
-        // Dynamic color is available on Android 12+
-        dynamicColor: Boolean = true,
+        // Default to the custom flomo-inspired clean emerald palette
+        dynamicColor: Boolean = false,
         content: @Composable () -> Unit
 ) {
     val colorScheme = when {

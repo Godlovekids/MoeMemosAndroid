@@ -26,6 +26,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,8 +101,13 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
                 title = { Text(text = R.string.memo.string) },
                 navigationIcon = {
                     ActionIconButton(label = R.string.back.string, onClick = onBack) {
@@ -217,7 +223,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 MemoRelationDetailCard(
                                     memo = targetMemo,
                                     showRelationsFooter = true,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     onClick = { relationSheetController?.openFocus(targetMemo.identifier) },
                                     onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
                                     onOpenOutgoing = { relationSheetController?.openOutgoing(targetMemo.identifier) },
@@ -225,7 +231,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             } else {
                                 DeletedMemoPlaceholderCard(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                                 )
                             }
                         }
@@ -245,7 +251,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 MemoRelationDetailCard(
                                     memo = sourceMemo,
                                     showRelationsFooter = true,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
                                     onClick = { relationSheetController?.openFocus(sourceMemo.identifier) },
                                     onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
                                     onOpenOutgoing = { relationSheetController?.openOutgoing(sourceMemo.identifier) },
@@ -253,7 +259,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             } else {
                                 DeletedMemoPlaceholderCard(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
                                 )
                             }
                         }

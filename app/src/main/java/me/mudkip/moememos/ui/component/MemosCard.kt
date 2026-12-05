@@ -3,7 +3,6 @@ package me.mudkip.moememos.ui.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import android.text.format.DateUtils
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
@@ -13,8 +12,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -27,6 +27,7 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -60,6 +61,11 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.util.toPlainSummary
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+private val CardDateTimeFormatter: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @Composable
 fun MemosCard(
@@ -96,7 +102,7 @@ fun MemosCard(
     }
 
     val cardModifier = Modifier
-        .padding(horizontal = 15.dp, vertical = 10.dp)
+        .padding(horizontal = 14.dp, vertical = 6.dp)
         .fillMaxWidth()
         .combinedClickable(
             onClick = {
@@ -122,10 +128,18 @@ fun MemosCard(
             }
         )
 
+    val formattedDate = remember(memo.date) {
+        CardDateTimeFormatter.format(memo.date.atZone(ZoneId.systemDefault()))
+    }
+
     Card(
         modifier = cardModifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        ),
         border = if (memo.pinned) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
+            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
         } else {
             null
         }
@@ -133,26 +147,32 @@ fun MemosCard(
         Column {
             Row(
                 modifier = Modifier
-                    .padding(start = 15.dp)
+                    .padding(start = 16.dp, end = 4.dp, top = 2.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    DateUtils.getRelativeTimeSpanString(
-                        memo.date.toEpochMilli(),
-                        System.currentTimeMillis(),
-                        DateUtils.SECOND_IN_MILLIS
-                    ).toString(),
-                    style = MaterialTheme.typography.labelLarge,
+                    formattedDate,
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
+                if (memo.pinned) {
+                    Icon(
+                        imageVector = Icons.Outlined.PushPin,
+                        contentDescription = R.string.pin.string,
+                        modifier = Modifier
+                            .padding(start = 6.dp)
+                            .size(14.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
                 if (showSyncStatus && memo.needsSync) {
                     Icon(
                         imageVector = Icons.Outlined.CloudOff,
                         contentDescription = R.string.memo_sync_pending.string,
                         modifier = Modifier
                             .padding(start = 5.dp)
-                            .size(20.dp),
+                            .size(18.dp),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -162,7 +182,7 @@ fun MemosCard(
                         contentDescription = stringResource(memo.visibility.titleResource),
                         modifier = Modifier
                             .padding(start = 5.dp)
-                            .size(20.dp),
+                            .size(18.dp),
                         tint = MaterialTheme.colorScheme.outline
                     )
                 }
@@ -239,7 +259,11 @@ fun MemosCardActionButton(
 
     Box {
         ActionIconButton(label = stringResource(R.string.more_options), onClick = { menuExpanded = true }) {
-            Icon(Icons.Filled.MoreVert, contentDescription = null)
+            Icon(
+                Icons.Filled.MoreHoriz,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.outline,
+            )
         }
         DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
             if (memo.pinned) {

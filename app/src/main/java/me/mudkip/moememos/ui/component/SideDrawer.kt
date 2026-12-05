@@ -1,36 +1,45 @@
 package me.mudkip.moememos.ui.component
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerState
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -44,25 +53,14 @@ import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 import java.net.URLEncoder
-import java.time.DayOfWeek
-import java.time.format.TextStyle
-import java.time.temporal.WeekFields
-import java.util.Locale
 
 @Composable
 fun SideDrawer(
     memosNavController: NavHostController,
     drawerState: DrawerState? = null
 ) {
-    val weekDays = remember {
-        val day = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-        List(DayOfWeek.entries.size) { index ->
-            day.plus(index.toLong()).getDisplayName(TextStyle.SHORT, Locale.getDefault())
-        }
-    }
-    var showHeatMap by remember {
-        mutableStateOf(false)
-    }
+    var showHeatMap by remember { mutableStateOf(false) }
+    var showStatsSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val memosViewModel = LocalMemos.current
     val userStateViewModel = LocalUserState.current
@@ -71,6 +69,8 @@ fun SideDrawer(
     val rootNavController = LocalRootNavController.current
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val displayName = userStateViewModel.currentUser?.name?.takeIf { it.isNotBlank() }
+        ?: R.string.moe_memos.string
 
     fun isSelected(route: String): Boolean {
         return currentDestination?.hierarchy?.any { it.route == route } == true
@@ -84,51 +84,74 @@ fun SideDrawer(
         return currentTag == tag || currentTag == encodedTag
     }
 
-    LazyColumn {
-        item {
-            Stats()
-        }
-
+    LazyColumn(
+        contentPadding = PaddingValues(bottom = 24.dp),
+    ) {
+        // Top account title & settings button
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(120.dp)
-                    .padding(10.dp),
+                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .padding(end = 5.dp),
-                    verticalArrangement = Arrangement.SpaceBetween
+                Text(
+                    text = displayName,
+                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
+                )
+                ActionIconButton(
+                    label = stringResource(R.string.settings),
+                    onClick = {
+                        scope.launch {
+                            drawerState?.close()
+                            rootNavController.navigate(RouteName.SETTINGS)
+                        }
+                    },
                 ) {
-                    Text(weekDays[0],
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline)
-                    Text(weekDays[3],
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline)
-                    Text(weekDays[6],
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.outline)
-                }
-                if (showHeatMap) {
-                    Heatmap()
+                    Icon(
+                        imageVector = Icons.Outlined.Settings,
+                        contentDescription = stringResource(R.string.settings),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }
 
+        // Memo / Tag / Active Days stats
         item {
-            Text(
-                R.string.moe_memos.string,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(20.dp)
+            Stats(
+                onDaysClick = {
+                    showStatsSheet = true
+                }
             )
         }
+
+        // 3-month rounded heatmap
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.memos.string) },
-                icon = { Icon(Icons.Outlined.GridView, contentDescription = null) },
+            if (showHeatMap) {
+                Heatmap(
+                    onClick = {
+                        showStatsSheet = true
+                    }
+                )
+            } else {
+                Spacer(modifier = Modifier.height(140.dp))
+            }
+        }
+
+        item {
+            Spacer(modifier = Modifier.height(10.dp))
+        }
+
+        // Primary navigation items
+        item {
+            FlomoDrawerNavItem(
+                label = stringResource(R.string.all_memos),
+                icon = Icons.Outlined.GridView,
                 selected = isSelected(RouteName.MEMOS),
                 onClick = {
                     scope.launch {
@@ -139,14 +162,13 @@ fun SideDrawer(
                         drawerState?.close()
                     }
                 },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
             )
         }
         if (hasExplore) {
             item {
-                NavigationDrawerItem(
-                    label = { Text(R.string.explore.string) },
-                    icon = { Icon(Icons.Outlined.Home, contentDescription = null) },
+                FlomoDrawerNavItem(
+                    label = R.string.explore.string,
+                    icon = Icons.Outlined.Home,
                     selected = isSelected(RouteName.EXPLORE),
                     onClick = {
                         scope.launch {
@@ -157,14 +179,13 @@ fun SideDrawer(
                             drawerState?.close()
                         }
                     },
-                    modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
                 )
             }
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.resources.string) },
-                icon = { Icon(Icons.Outlined.PhotoLibrary, contentDescription = null) },
+            FlomoDrawerNavItem(
+                label = R.string.resources.string,
+                icon = Icons.Outlined.PhotoLibrary,
                 selected = false,
                 onClick = {
                     scope.launch {
@@ -172,13 +193,12 @@ fun SideDrawer(
                         rootNavController.navigate(RouteName.RESOURCE)
                     }
                 },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
             )
         }
         item {
-            NavigationDrawerItem(
-                label = { Text(R.string.archived.string) },
-                icon = { Icon(Icons.Outlined.Inventory2, contentDescription = null) },
+            FlomoDrawerNavItem(
+                label = R.string.archived.string,
+                icon = Icons.Outlined.Inventory2,
                 selected = isSelected(RouteName.ARCHIVED),
                 onClick = {
                     scope.launch {
@@ -189,38 +209,21 @@ fun SideDrawer(
                         drawerState?.close()
                     }
                 },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
-            )
-        }
-        item {
-            NavigationDrawerItem(
-                label = { Text(R.string.settings.string) },
-                icon = { Icon(Icons.Outlined.Settings, contentDescription = null) },
-                selected = false,
-                onClick = {
-                    scope.launch {
-                        drawerState?.close()
-                        rootNavController.navigate(RouteName.SETTINGS)
-                    }
-                },
-                modifier = Modifier.padding(NavigationDrawerItemDefaults.ItemPadding)
             )
         }
 
         item {
-            HorizontalDivider(Modifier.padding(vertical = 10.dp))
-        }
-
-        item {
+            Spacer(modifier = Modifier.height(18.dp))
             Text(
-                R.string.tags.string,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(20.dp)
+                text = stringResource(R.string.all_tags),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.outline,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
             )
         }
 
         memosViewModel.tags.toList().forEach { tag ->
-            item {
+            item(key = "tag-$tag") {
                 TagDrawerItem(
                     tag = tag,
                     selected = isTagSelected(tag),
@@ -231,9 +234,62 @@ fun SideDrawer(
         }
     }
 
+    if (showStatsSheet) {
+        MemoStatsSheet(
+            statistics = memosViewModel.statistics,
+            onDismiss = { showStatsSheet = false },
+        )
+    }
+
     LaunchedEffect(Unit) {
         memosViewModel.loadTags()
         delay(0)
         showHeatMap = true
+    }
+}
+
+@Composable
+private fun FlomoDrawerNavItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val containerColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 3.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(containerColor)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = contentColor,
+            modifier = Modifier.size(20.dp),
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            ),
+            color = contentColor,
+            modifier = Modifier.weight(1f),
+        )
+        if (selected) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }

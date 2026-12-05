@@ -38,7 +38,10 @@ import me.mudkip.moememos.data.service.MemoService
 import me.mudkip.moememos.ext.getErrorMessage
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.util.MemoRelationsIndex
+import me.mudkip.moememos.util.MemoStatisticsSummary
 import me.mudkip.moememos.util.buildMemoRelationsIndex
+import me.mudkip.moememos.util.buildMemoStatistics
+import me.mudkip.moememos.util.extractCustomTags
 import me.mudkip.moememos.widget.WidgetUpdater
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -56,6 +59,8 @@ class MemosViewModel @Inject constructor(
     var archivedMemos = mutableStateListOf<MemoEntity>()
         private set
     var relationsIndex by mutableStateOf(MemoRelationsIndex())
+        private set
+    var statistics by mutableStateOf(MemoStatisticsSummary())
         private set
     var tags = mutableStateListOf<String>()
         private set
@@ -77,12 +82,16 @@ class MemosViewModel @Inject constructor(
 
     init {
         snapshotFlow { memos.toList() }
-            .onEach { matrix = calculateMatrix() }
+            .onEach { activeMemos ->
+                matrix = calculateMatrix()
+                replaceTagsIfChanged(extractSortedTags(activeMemos))
+            }
             .launchIn(viewModelScope)
 
         snapshotFlow { memos.toList() to archivedMemos.toList() }
             .onEach { (active, archived) ->
                 relationsIndex = buildMemoRelationsIndex(active, archived)
+                statistics = buildMemoStatistics(active + archived)
             }
             .launchIn(viewModelScope)
 
@@ -213,9 +222,24 @@ class MemosViewModel @Inject constructor(
 
     fun loadTags() = viewModelScope.launch {
         memoService.getRepository().listTags().suspendOnSuccess {
-            tags.clear()
-            tags.addAll(data)
+            replaceTagsIfChanged(data)
         }
+    }
+
+    private fun extractSortedTags(source: List<MemoEntity>): List<String> {
+        return source.asSequence()
+            .flatMap { extractCustomTags(it.content).asSequence() }
+            .filter { it.isNotBlank() }
+            .toSet()
+            .sorted()
+    }
+
+    private fun replaceTagsIfChanged(latestTags: List<String>) {
+        if (tags.size == latestTags.size && tags.indices.all { tags[it] == latestTags[it] }) {
+            return
+        }
+        tags.clear()
+        tags.addAll(latestTags)
     }
 
     suspend fun updateMemoPinned(memoIdentifier: String, pinned: Boolean) = withContext(viewModelScope.coroutineContext) {

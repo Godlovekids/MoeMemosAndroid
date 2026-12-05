@@ -216,4 +216,22 @@
     <string name="reference_label">引用</string>
     <string name="only_references_summary">[引用了 %1$d 条笔记]</string>
     <string name="no_matching_memos">没有找到匹配的笔记</string>
+
+    <!-- UI redesign & statistics -->
+    <string name="all_memos">全部笔记</string>
+    <string name="all_tags">全部标签</string>
+    <string name="stats_month">月</string>
+    <string name="stats_year">年</string>
+    <string name="stats_month_summary">%1$d 条笔记 · %2$s 字 · 坚持记录 %3$d 天</string>
+    <string name="stats_day_detail">%1$s：%2$d 条笔记 · %3$s 字</string>
+    <string name="stats_year_memos_unit">条笔记</string>
+    <string name="stats_year_words_unit">字</string>
+    <string name="stats_year_days_unit">天</string>
+    <string name="stats_empty">暂无记录数据</string>
+    <string name="more_tools">更多工具</string>
+    <string name="list_tools">列表</string>
+    <string name="bullet_list">无序列表</string>
+    <string name="numbered_list">有序列表</string>
+    <string name="indent_list">增加下级</string>
+    <string name="outdent_list">回退上级</string>
 </resources>

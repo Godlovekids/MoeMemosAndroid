@@ -28,21 +28,29 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import com.mikepenz.markdown.coil3.Coil3ImageTransformerImpl
 import com.mikepenz.markdown.compose.components.markdownComponents
 import com.mikepenz.markdown.compose.elements.MarkdownCheckBox
 import com.mikepenz.markdown.compose.elements.highlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.highlightedCodeFence
+import com.mikepenz.markdown.compose.extendedspans.ExtendedSpans
+import com.mikepenz.markdown.compose.extendedspans.RoundedCornerSpanPainter
 import com.mikepenz.markdown.m3.markdownTypography
 import com.mikepenz.markdown.model.ImageData
 import com.mikepenz.markdown.model.ImageTransformer
 import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotatorConfig
+import com.mikepenz.markdown.model.markdownExtendedSpans
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.mikepenz.markdown.utils.EntityConverter
 import me.mudkip.moememos.ui.theme.memoReferenceLinkDark
 import me.mudkip.moememos.ui.theme.memoReferenceLinkLight
+import me.mudkip.moememos.ui.theme.memoTagBgDark
+import me.mudkip.moememos.ui.theme.memoTagBgLight
+import me.mudkip.moememos.ui.theme.memoTagTextDark
+import me.mudkip.moememos.ui.theme.memoTagTextLight
 import me.mudkip.moememos.util.MEMO_LINK_DISPLAY_TEXT
 import me.mudkip.moememos.util.MEMO_LINK_PREFIX
 import me.mudkip.moememos.util.findCustomTagMatches
@@ -78,13 +86,18 @@ fun Markdown(
     val h5TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
     val h6TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleSmall)
     val uriHandler = LocalUriHandler.current
+    val darkTheme = isSystemInDarkTheme()
+    val tagTextColor = if (darkTheme) memoTagTextDark else memoTagTextLight
+    val tagBgColor = if (darkTheme) memoTagBgDark else memoTagBgLight
     val tagLinkStyle = TextLinkStyles(
         style = SpanStyle(
-            color = MaterialTheme.colorScheme.primary,
-            textDecoration = TextDecoration.Underline,
+            color = tagTextColor,
+            background = tagBgColor,
+            fontSize = 14.sp,
+            textDecoration = TextDecoration.None,
         )
     )
-    val memoLinkColor = if (isSystemInDarkTheme()) memoReferenceLinkDark else memoReferenceLinkLight
+    val memoLinkColor = if (darkTheme) memoReferenceLinkDark else memoReferenceLinkLight
     val memoLinkStyle = TextLinkStyles(
         style = SpanStyle(
             color = memoLinkColor,
@@ -146,6 +159,19 @@ fun Markdown(
             markdownState = markdownState,
             modifier = modifier,
             imageTransformer = imageTransformer,
+            extendedSpans = markdownExtendedSpans {
+                remember {
+                    ExtendedSpans(
+                        RoundedCornerSpanPainter(
+                            cornerRadius = 4.sp,
+                            padding = RoundedCornerSpanPainter.TextPaddingValues(
+                                horizontal = 4.sp,
+                                vertical = 1.sp,
+                            ),
+                        )
+                    )
+                }
+            },
             typography = markdownTypography(
                 h1 = h1TextStyle,
                 h2 = h2TextStyle,

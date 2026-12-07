@@ -2,6 +2,7 @@ package me.mudkip.moememos.ui.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,15 +12,16 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
 import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.DrawerState
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -47,6 +49,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.data.model.displayName
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
@@ -69,8 +72,16 @@ fun SideDrawer(
     val rootNavController = LocalRootNavController.current
     val navBackStackEntry by memosNavController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
-    val displayName = userStateViewModel.currentUser?.name?.takeIf { it.isNotBlank() }
-        ?: R.string.moe_memos.string
+    val displayName = when (val account = currentAccount) {
+        is Account.Local -> account.info.displayName(R.string.local_account.string)
+        else -> userStateViewModel.currentUser?.name?.takeIf { it.isNotBlank() }
+            ?: R.string.moe_memos.string
+    }
+    val avatarInitial = remember(displayName) {
+        displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "M"
+    }
+    val tagCounts = memosViewModel.tagCounts
+    val totalMemosCount = memosViewModel.memos.size
 
     fun isSelected(route: String): Boolean {
         return currentDestination?.hierarchy?.any { it.route == route } == true
@@ -87,17 +98,31 @@ fun SideDrawer(
     LazyColumn(
         contentPadding = PaddingValues(bottom = 24.dp),
     ) {
-        // Top account title & settings button
+        // Top account badge, title & settings button
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 12.dp, top = 16.dp, bottom = 6.dp),
+                    .padding(start = 18.dp, end = 10.dp, top = 16.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = avatarInitial,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = displayName,
-                    style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
+                    style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -130,7 +155,7 @@ fun SideDrawer(
             )
         }
 
-        // 3-month rounded heatmap
+        // 3-month rounded heatmap inside subtle card
         item {
             if (showHeatMap) {
                 Heatmap(
@@ -139,12 +164,12 @@ fun SideDrawer(
                     }
                 )
             } else {
-                Spacer(modifier = Modifier.height(140.dp))
+                Spacer(modifier = Modifier.height(152.dp))
             }
         }
 
         item {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
         }
 
         // Primary navigation items
@@ -153,6 +178,7 @@ fun SideDrawer(
                 label = stringResource(R.string.all_memos),
                 icon = Icons.Outlined.GridView,
                 selected = isSelected(RouteName.MEMOS),
+                badgeCount = totalMemosCount.takeIf { it > 0 },
                 onClick = {
                     scope.launch {
                         memosNavController.navigate(RouteName.MEMOS) {
@@ -213,12 +239,16 @@ fun SideDrawer(
         }
 
         item {
-            Spacer(modifier = Modifier.height(18.dp))
+            HorizontalDivider(
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp),
+                thickness = 0.5.dp,
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
             Text(
                 text = stringResource(R.string.all_tags),
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
         }
 
@@ -228,7 +258,8 @@ fun SideDrawer(
                     tag = tag,
                     selected = isTagSelected(tag),
                     memosNavController = memosNavController,
-                    drawerState = drawerState
+                    drawerState = drawerState,
+                    count = tagCounts[tag],
                 )
             }
         }
@@ -253,42 +284,55 @@ private fun FlomoDrawerNavItem(
     label: String,
     icon: ImageVector,
     selected: Boolean,
+    badgeCount: Int? = null,
     onClick: () -> Unit,
 ) {
-    val containerColor = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent
-    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val containerColor = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+    val contentColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
+    val iconColor = if (selected) {
+        MaterialTheme.colorScheme.onPrimaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
 
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 3.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .padding(horizontal = 14.dp, vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(containerColor)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 14.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = contentColor,
+            tint = iconColor,
             modifier = Modifier.size(20.dp),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = contentColor,
             modifier = Modifier.weight(1f),
         )
-        if (selected) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = contentColor,
-                modifier = Modifier.size(20.dp),
+        if (badgeCount != null) {
+            Text(
+                text = badgeCount.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
             )
         }
     }

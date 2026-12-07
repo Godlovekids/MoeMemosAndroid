@@ -161,6 +161,13 @@ class UserStateViewModel @Inject constructor(
         loadCurrentUser()
     }
 
+    suspend fun updateLocalAccountName(name: String) = withContext(viewModelScope.coroutineContext) {
+        accountService.updateLocalAccountName(name)
+        if (currentAccount.first() is Account.Local) {
+            loadCurrentUser()
+        }
+    }
+
     suspend fun addLocalAccount(): ApiResponse<Unit> = withContext(viewModelScope.coroutineContext) {
         try {
             accountService.addAccount(

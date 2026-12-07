@@ -70,13 +70,14 @@ private fun LocalAccount.toUser(): User {
     val startDate = Instant.ofEpochSecond(startDateEpochSecond.coerceAtLeast(0L))
     return User(
         identifier = "local",
-        name = "Local Account",
+        name = displayName("Local Account"),
         startDate = startDate
     )
 }
 
 private fun LocalAccount.withUser(user: User): LocalAccount {
     return copy(
-        startDateEpochSecond = user.startDate.epochSecond
+        startDateEpochSecond = user.startDate.epochSecond,
+        name = user.name.trim(),
     )
 }

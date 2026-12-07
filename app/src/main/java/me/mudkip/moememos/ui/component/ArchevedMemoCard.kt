@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Delete
@@ -41,32 +40,27 @@ import me.mudkip.moememos.data.local.entity.MemoEntity
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.viewmodel.LocalArchivedMemos
 import me.mudkip.moememos.viewmodel.LocalMemos
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val ArchivedDateTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @Composable
 fun ArchivedMemoCard(
     memo: MemoEntity
 ) {
     val relationSheetController = LocalMemoRelationSheetController.current
-    val formattedDate = remember(memo.date) {
-        ArchivedDateTimeFormatter.format(memo.date.atZone(ZoneId.systemDefault()))
-    }
+    val formattedDate = rememberMemoSmartTime(memo.date)
     Card(
         modifier = Modifier
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MemoCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ),
+        elevation = memoCardElevation(),
+        border = memoCardBorder(),
     ) {
         Column {
             Row(
-                modifier = Modifier.padding(start = 16.dp, end = 4.dp, top = 2.dp).fillMaxWidth(),
+                modifier = Modifier.padding(start = 16.dp, end = 6.dp, top = 4.dp).fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(

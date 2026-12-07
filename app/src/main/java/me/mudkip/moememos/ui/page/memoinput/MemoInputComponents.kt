@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,7 +77,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draganddrop.DragAndDropEvent
@@ -126,6 +129,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.local.entity.ResourceEntity
 import me.mudkip.moememos.data.model.Account
@@ -760,6 +765,7 @@ internal fun MemoInputEditor(
     timestampHeader: String? = null,
     compactMode: Boolean = false,
     anchorTracker: TagAnchorTracker? = null,
+    scrollState: ScrollState = rememberScrollState(),
 ) {
     val imageResources = remember(uploadResources) {
         uploadResources.filter { it.mimeType?.startsWith("image/") == true }
@@ -767,7 +773,6 @@ internal fun MemoInputEditor(
     val attachmentResources = remember(uploadResources) {
         uploadResources.filterNot { it.mimeType?.startsWith("image/") == true }
     }
-    val scrollState = rememberScrollState()
     val scrollbarAlpha by animateFloatAsState(
         targetValue = if (scrollState.isScrollInProgress) 0.45f else 0.22f,
         label = "editorScrollbarAlpha",
@@ -776,6 +781,41 @@ internal fun MemoInputEditor(
     val horizontalPadding = 20.dp
     val verticalPadding = if (compactMode) 14.dp else 10.dp
     val density = LocalDensity.current
+    val latestText by rememberUpdatedState(text)
+    val bottomTolerancePx = with(density) { 24.dp.roundToPx() }
+
+    // Keep the editor pinned to the bottom when viewport shrinks (IME, image bar, extra toolbar, location)
+    // or text expands at the end, only if the user was already near the bottom with cursor at the end.
+    LaunchedEffect(scrollState) {
+        var isDragging = false
+        launch {
+            scrollState.interactionSource.interactions.collect { interaction ->
+                when (interaction) {
+                    is DragInteraction.Start -> isDragging = true
+                    is DragInteraction.Stop, is DragInteraction.Cancel -> isDragging = false
+                }
+            }
+        }
+        var lastValidMax = -1
+        var lastValue = 0
+        snapshotFlow { scrollState.maxValue to scrollState.value }
+            .collect { (max, value) ->
+                if (max == Int.MAX_VALUE) return@collect
+                val grew = lastValidMax >= 0 && max > lastValidMax
+                val wasNearBottom = lastValidMax >= 0 &&
+                    lastValue >= (lastValidMax - bottomTolerancePx).coerceAtLeast(0)
+                val cursorAtEnd = latestText.selection.collapsed &&
+                    latestText.selection.end == latestText.text.length
+                if (grew && wasNearBottom && cursorAtEnd && !isDragging && value < max) {
+                    scrollState.scrollTo(max)
+                    lastValidMax = max
+                    lastValue = max
+                } else {
+                    lastValidMax = max
+                    lastValue = value
+                }
+            }
+    }
 
     if (anchorTracker != null) {
         val startPadPx = with(density) { horizontalPadding.toPx() }
@@ -910,6 +950,40 @@ internal fun MemoInputEditor(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+internal fun ScrollToBottomOnInitEffect(
+    scrollState: ScrollState,
+    enabled: Boolean,
+    windowMillis: Long = 1000L,
+    onFinished: () -> Unit,
+) {
+    LaunchedEffect(enabled) {
+        if (!enabled) return@LaunchedEffect
+        val dragWatcher = launch {
+            scrollState.interactionSource.interactions.collect { interaction ->
+                if (interaction is DragInteraction.Start) {
+                    onFinished()
+                }
+            }
+        }
+        val scrollFollower = launch {
+            snapshotFlow { scrollState.maxValue to scrollState.value }
+                .collect { (max, current) ->
+                    if (max in 1 until Int.MAX_VALUE && current < max) {
+                        scrollState.scrollTo(max)
+                    }
+                }
+        }
+        try {
+            delay(windowMillis)
+            onFinished()
+        } finally {
+            dragWatcher.cancel()
+            scrollFollower.cancel()
         }
     }
 }

@@ -1,5 +1,7 @@
 package me.mudkip.moememos.ui.page.memos
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.navigation.NavHostController
 import androidx.compose.ui.unit.dp
@@ -97,10 +100,25 @@ private fun MemosHomePageContent(
                     scrolledContainerColor = MaterialTheme.colorScheme.background,
                 ),
                 title = {
-                    Text(
-                        text = R.string.memos.string,
-                        fontWeight = FontWeight.Bold,
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = R.string.memos.string,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.alignByBaseline(),
+                        )
+                        val count = memosViewModel.memos.size
+                        if (count > 0) {
+                            Text(
+                                text = count.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.alignByBaseline(),
+                            )
+                        }
+                    }
                 },
                 navigationIcon = {
                     if (drawerState != null) {
@@ -131,23 +149,34 @@ private fun MemosHomePageContent(
         },
 
         floatingActionButton = {
+            val fabShape = RoundedCornerShape(18.dp)
+            val fabGlow = MaterialTheme.colorScheme.primary
             FloatingActionButton(
                 onClick = {
                     showQuickInput = true
                 },
-                shape = RoundedCornerShape(16.dp),
-                containerColor = MaterialTheme.colorScheme.primary,
+                shape = fabShape,
+                containerColor = fabGlow,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 elevation = FloatingActionButtonDefaults.elevation(
-                    defaultElevation = 6.dp,
-                    pressedElevation = 8.dp,
+                    defaultElevation = 0.dp,
+                    pressedElevation = 0.dp,
+                    focusedElevation = 0.dp,
+                    hoveredElevation = 0.dp,
                 ),
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier
+                    .size(56.dp)
+                    .shadow(
+                        elevation = 12.dp,
+                        shape = fabShape,
+                        ambientColor = fabGlow.copy(alpha = 0.32f),
+                        spotColor = fabGlow.copy(alpha = 0.48f),
+                    ),
             ) {
                 Icon(
                     imageVector = Icons.Filled.Add,
                     contentDescription = R.string.compose.string,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(26.dp),
                 )
             }
         },

@@ -87,16 +87,13 @@ class LocalDatabaseRepository(
                 lastModified = now,
                 lastSyncedAt = now
             )
-            memoDao.insertMemo(memo)
-
-            resources.forEach { resource ->
-                memoDao.insertResource(
-                    resource.copy(
-                        accountKey = accountKey,
-                        memoId = memo.identifier
-                    )
+            val attachedResources = resources.map { resource ->
+                resource.copy(
+                    accountKey = accountKey,
+                    memoId = memo.identifier
                 )
             }
+            memoDao.insertMemoWithResources(memo, attachedResources)
 
             ApiResponse.Success(withResources(memo))
         } catch (e: Exception) {

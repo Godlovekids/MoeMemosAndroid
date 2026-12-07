@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -51,8 +52,6 @@ import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.page.common.RouteName
 import me.mudkip.moememos.viewmodel.LocalMemos
 import java.net.URLEncoder
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 enum class MemoRelationSheetMode {
     FOCUS,
@@ -107,9 +106,6 @@ class MemoRelationSheetController {
 
 val LocalMemoRelationSheetController = compositionLocalOf<MemoRelationSheetController?> { null }
 
-private val SheetDateTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemoRelationSheetHost(
@@ -143,8 +139,8 @@ fun MemoRelationSheetHost(
         onDismissRequest = { controller.dismiss() },
         sheetState = sheetState,
         dragHandle = null,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = BottomSheetTopShape,
+        containerColor = MaterialTheme.colorScheme.background,
         properties = ModalBottomSheetProperties(shouldDismissOnBackPress = false),
     ) {
         BackHandler {
@@ -156,11 +152,13 @@ fun MemoRelationSheetHost(
                 .fillMaxWidth()
                 .fillMaxHeight(0.88f)
         ) {
+            BottomSheetDragHandle()
+
             // Top header bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -312,14 +310,24 @@ fun MemoRelationSectionDivider(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.Center,
+            .padding(vertical = 6.dp, horizontal = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
         Text(
-            text = "—  $text  —",
+            text = text,
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.outline,
+        )
+        HorizontalDivider(
+            modifier = Modifier.weight(1f),
+            thickness = 0.5.dp,
+            color = MaterialTheme.colorScheme.outlineVariant,
         )
     }
 }
@@ -330,8 +338,9 @@ fun DeletedMemoPlaceholderCard(
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLowest,
 ) {
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MemoCardShape,
         color = containerColor,
+        border = memoCardBorder(),
         modifier = modifier.fillMaxWidth(),
     ) {
         Text(
@@ -364,21 +373,21 @@ fun MemoRelationDetailCard(
     val incomingIds = remember(relationsIndex, memo.identifier) {
         relationsIndex.incomingIds(memo.identifier)
     }
-    val dateText = remember(memo.date) {
-        SheetDateTimeFormatter.format(memo.date.atZone(ZoneId.systemDefault()))
-    }
+    val dateText = rememberMemoSmartTime(memo.date)
 
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MemoCardShape,
         color = containerColor,
+        border = memoCardBorder(),
         modifier = modifier
             .fillMaxWidth()
+            .clip(MemoCardShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
         Column {
             Row(
                 modifier = Modifier
-                    .padding(start = 15.dp, top = 4.dp)
+                    .padding(start = 16.dp, end = 6.dp, top = 4.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -432,6 +441,11 @@ fun MemoRelationDetailCard(
             )
 
             if (showRelationsFooter && (outgoingIds.isNotEmpty() || incomingIds.isNotEmpty())) {
+                val footerRowBg = if (containerColor == MaterialTheme.colorScheme.surfaceContainerLow) {
+                    MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.78f)
+                } else {
+                    MaterialTheme.colorScheme.surfaceContainerLow
+                }
                 MemoRelationsFooter(
                     memoId = memo.identifier,
                     outgoingIds = outgoingIds,
@@ -439,6 +453,7 @@ fun MemoRelationDetailCard(
                     findMemo = { id -> relationsIndex.findMemo(id) },
                     onOpenOutgoing = { onOpenOutgoing?.invoke() },
                     onOpenIncoming = { onOpenIncoming?.invoke() },
+                    rowContainerColor = footerRowBg,
                 )
             }
         }

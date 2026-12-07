@@ -214,6 +214,33 @@ class AccountService @Inject constructor(
         }
     }
 
+    suspend fun updateLocalAccountName(name: String) {
+        awaitInitialization()
+        val trimmedName = name.trim()
+        val localKey = Account.Local().accountKey()
+        mutex.withLock {
+            var updatedLocalAccount: Account.Local? = null
+            var isCurrentLocal = false
+            context.settingsDataStore.updateData { settings ->
+                val users = settings.usersList.toMutableList()
+                val index = users.indexOfFirst { it.accountKey == localKey }
+                if (index == -1) {
+                    return@updateData settings
+                }
+                val existingUser = users[index]
+                val updatedInfo = (existingUser.local ?: LocalAccount()).copy(name = trimmedName)
+                val updatedAccount = Account.Local(updatedInfo)
+                updatedLocalAccount = updatedAccount
+                isCurrentLocal = settings.currentUser == localKey
+                users[index] = existingUser.copy(local = updatedInfo)
+                settings.copy(usersList = users)
+            }
+            if (isCurrentLocal && updatedLocalAccount != null) {
+                updateCurrentAccount(updatedLocalAccount)
+            }
+        }
+    }
+
     suspend fun removeAccount(accountKey: String) {
         awaitInitialization()
         mutex.withLock {

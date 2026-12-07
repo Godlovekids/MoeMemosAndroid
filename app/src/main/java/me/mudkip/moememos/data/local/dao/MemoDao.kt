@@ -56,6 +56,12 @@ interface MemoDao {
     @Upsert
     suspend fun insertMemo(memo: MemoEntity)
 
+    @Transaction
+    suspend fun insertMemoWithResources(memo: MemoEntity, resources: List<ResourceEntity>) {
+        insertMemo(memo)
+        resources.forEach { insertResource(it) }
+    }
+
     // Imports must never replace a row, including an identifier owned by another account.
     @Insert
     suspend fun insertImportedMemo(memo: MemoEntity)

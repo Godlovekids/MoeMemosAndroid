@@ -71,6 +71,7 @@ fun Markdown(
     imageBaseUrl: String? = null,
     checkboxChange: ((checked: Boolean, startOffset: Int, endOffset: Int) -> Unit)? = null,
     selectable: Boolean = false,
+    compactHeadings: Boolean = false,
     onTagClick: ((tag: String) -> Unit)? = null,
     onMemoClick: ((memoId: String) -> Unit)? = null,
 ) {
@@ -79,12 +80,30 @@ fun Markdown(
     }
 
     val bodyTextStyle = withOptionalTextAlign(MaterialTheme.typography.bodyLarge)
-    val h1TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineLarge)
-    val h2TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineMedium)
-    val h3TextStyle = withOptionalTextAlign(MaterialTheme.typography.headlineSmall)
-    val h4TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleLarge)
-    val h5TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleMedium)
-    val h6TextStyle = withOptionalTextAlign(MaterialTheme.typography.titleSmall)
+    val h1TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 19.sp, lineHeight = 27.sp, fontWeight = FontWeight.Bold)
+        else MaterialTheme.typography.headlineLarge
+    )
+    val h2TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 17.5.sp, lineHeight = 25.sp, fontWeight = FontWeight.Bold)
+        else MaterialTheme.typography.headlineMedium
+    )
+    val h3TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 16.sp, lineHeight = 24.sp, fontWeight = FontWeight.SemiBold)
+        else MaterialTheme.typography.headlineSmall
+    )
+    val h4TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 15.5.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold)
+        else MaterialTheme.typography.titleLarge
+    )
+    val h5TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 15.sp, lineHeight = 22.sp, fontWeight = FontWeight.Medium)
+        else MaterialTheme.typography.titleMedium
+    )
+    val h6TextStyle = withOptionalTextAlign(
+        if (compactHeadings) bodyTextStyle.copy(fontSize = 14.5.sp, lineHeight = 21.sp, fontWeight = FontWeight.Medium)
+        else MaterialTheme.typography.titleSmall
+    )
     val uriHandler = LocalUriHandler.current
     val darkTheme = isSystemInDarkTheme()
     val tagTextColor = if (darkTheme) memoTagTextDark else memoTagTextLight
@@ -93,7 +112,8 @@ fun Markdown(
         style = SpanStyle(
             color = tagTextColor,
             background = tagBgColor,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
             textDecoration = TextDecoration.None,
         )
     )
@@ -163,10 +183,10 @@ fun Markdown(
                 remember {
                     ExtendedSpans(
                         RoundedCornerSpanPainter(
-                            cornerRadius = 4.sp,
+                            cornerRadius = 6.sp,
                             padding = RoundedCornerSpanPainter.TextPaddingValues(
-                                horizontal = 4.sp,
-                                vertical = 1.sp,
+                                horizontal = 5.sp,
+                                vertical = 1.5.sp,
                             ),
                         )
                     )

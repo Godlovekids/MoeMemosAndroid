@@ -18,4 +18,5 @@ data class UserSettings(
     val autosave: Boolean = false,
     val draftLocation: MemoLocation? = null,
     val searchIncludesArchived: Boolean = false,
+    val shareCardConfig: ShareCardConfig = ShareCardConfig(),
 )

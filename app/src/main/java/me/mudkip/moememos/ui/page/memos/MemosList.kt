@@ -10,6 +10,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +42,7 @@ import me.mudkip.moememos.data.model.Settings
 import me.mudkip.moememos.ext.settingsDataStore
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ui.component.ArchivedMemoCard
+import me.mudkip.moememos.ui.component.MemoEmptyState
 import me.mudkip.moememos.ui.component.MemosCard
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.ui.util.edgeToEdgeContentPadding
@@ -77,9 +81,11 @@ fun MemosList(
     val scope = rememberCoroutineScope()
     var isRefreshing by remember { mutableStateOf(false) }
     var syncAlert by remember { mutableStateOf<PullRefreshSyncAlert?>(null) }
-    val filteredMemos = remember(viewModel.memos.toList(), tag, searchString) {
-        val pinned = viewModel.memos.filter { it.pinned }
-        val nonPinned = viewModel.memos.filter { !it.pinned }
+    val memosSnapshot = viewModel.memos.toList()
+    val resourcesKey = memosSnapshot.map { it.resources }
+    val filteredMemos = remember(memosSnapshot, resourcesKey, tag, searchString) {
+        val pinned = memosSnapshot.filter { it.pinned }
+        val nonPinned = memosSnapshot.filter { !it.pinned }
         var fullList = pinned + nonPinned
 
         tag?.let { tag ->
@@ -142,7 +148,14 @@ fun MemosList(
         ) {
             if (filteredMemos.isEmpty() && archivedResults.isEmpty()) {
                 item(key = "empty") {
-                    Text(stringResource(R.string.no_memos), modifier = Modifier.padding(24.dp))
+                    val isFiltering = !searchString.isNullOrEmpty() || !tag.isNullOrEmpty()
+                    MemoEmptyState(
+                        icon = if (isFiltering) Icons.Outlined.Search else Icons.Outlined.EditNote,
+                        title = stringResource(R.string.no_memos),
+                        subtitle = stringResource(
+                            if (isFiltering) R.string.empty_search_hint else R.string.empty_memos_hint
+                        ),
+                    )
                 }
             }
             items(filteredMemos, key = { it.identifier }) { memo ->

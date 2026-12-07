@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -32,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -70,7 +72,7 @@ import java.time.format.DateTimeFormatter
 
 private const val MaxSelectableImages = 100
 private val EditHeaderDateFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
+    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 
 @Composable
 fun MemoInputPage(
@@ -79,7 +81,9 @@ fun MemoInputPage(
     shareContent: ShareContent? = null
 ) {
     val focusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
     val anchorTracker = remember { TagAnchorTracker() }
+    val editorScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     val snackbarState = remember { SnackbarHostState() }
     val navController = LocalRootNavController.current
@@ -95,6 +99,7 @@ fun MemoInputPage(
     var autosaveIdentifier by rememberSaveable { mutableStateOf(memoIdentifier ?: memo?.identifier) }
     var editorRestored by rememberSaveable { mutableStateOf(false) }
     var initialized by remember { mutableStateOf(false) }
+    var pendingInitialScrollToEnd by remember { mutableStateOf(false) }
     var autosaveDirty by remember { mutableStateOf(false) }
     var exiting by remember { mutableStateOf(false) }
     var initialContent by remember { mutableStateOf(memo?.content ?: "") }
@@ -260,7 +265,8 @@ fun MemoInputPage(
             }
         }
         delay(300)
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
 
     fun uploadImage(uri: Uri) {
@@ -287,6 +293,9 @@ fun MemoInputPage(
                 viewModel.upload(it, autosaveIdentifier ?: memo?.identifier).suspendOnErrorMessage { message ->
                     snackbarState.showSnackbar(message)
                 }
+                delay(200)
+                runCatching { focusRequester.requestFocus() }
+                keyboardController?.show()
             }
         }
     }
@@ -394,6 +403,12 @@ fun MemoInputPage(
                 modifier = Modifier.fillMaxSize(),
                 text = text,
                 onTextChange = { updated ->
+                    if (
+                        pendingInitialScrollToEnd &&
+                        (updated.text != text.text || updated.selection != TextRange(updated.text.length))
+                    ) {
+                        pendingInitialScrollToEnd = false
+                    }
                     val normalized = normalizeReferenceEdit(text, updated)
                     if (isLocalAccount) {
                         val triggerIndex = detectAtTrigger(text, normalized)
@@ -420,7 +435,8 @@ fun MemoInputPage(
                 focusRequester = focusRequester,
                 validMimeTypePrefixes = validMimeTypePrefixes,
                 onDroppedText = { droppedText ->
-                    text = text.copy(text = text.text + droppedText)
+                    val appended = text.text + droppedText
+                    text = TextFieldValue(appended, TextRange(appended.length))
                 },
                 uploadResources = viewModel.uploadResources.toList(),
                 inputViewModel = viewModel,
@@ -429,6 +445,7 @@ fun MemoInputPage(
                 visualTransformation = referenceVisualTransformation,
                 timestampHeader = timestampHeader,
                 anchorTracker = anchorTracker,
+                scrollState = editorScrollState,
             )
 
             if (activeTagQuery != null && suggestedTags.isNotEmpty()) {
@@ -458,6 +475,7 @@ fun MemoInputPage(
                 coroutineScope.launch {
                     delay(150)
                     runCatching { focusRequester.requestFocus() }
+                    keyboardController?.show()
                 }
             },
             onDismiss = {
@@ -466,6 +484,7 @@ fun MemoInputPage(
                 coroutineScope.launch {
                     delay(150)
                     runCatching { focusRequester.requestFocus() }
+                    keyboardController?.show()
                 }
             },
         )
@@ -535,6 +554,7 @@ fun MemoInputPage(
             else -> {
                 // After process death with an autosaved row, the restored text is newer than the draft
                 if (autosaveIdentifier == null && !editorRestored) {
+                    viewModel.awaitPendingDraft()
                     if (locationState.value == null) locationState = MemoLocationChange(viewModel.draftLocation.first())
                     viewModel.draft.first()?.let {
                         text = TextFieldValue(it, TextRange(it.length))
@@ -544,9 +564,20 @@ fun MemoInputPage(
         }
         editorRestored = true
         initialized = true
+        if (text.text.isNotEmpty() && text.selection == TextRange(text.text.length)) {
+            pendingInitialScrollToEnd = true
+        }
         delay(300)
-        focusRequester.requestFocus()
+        runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
+
+    ScrollToBottomOnInitEffect(
+        scrollState = editorScrollState,
+        enabled = pendingInitialScrollToEnd,
+        windowMillis = 1200L,
+        onFinished = { pendingInitialScrollToEnd = false },
+    )
 
     // Restarts per change; a restart cancels a previous run still waiting for the autosave mutex,
     // so at most one write runs and one (the newest) waits.

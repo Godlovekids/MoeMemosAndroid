@@ -27,3 +27,13 @@ fun NavController.navigateToMemoEditor(memoId: String) {
     }
     navigate("${RouteName.EDIT}?memoId=${Uri.encode(memoId)}")
 }
+
+fun NavController.navigateToShareImage(memoId: String) {
+    val current = currentBackStackEntry
+    if (current?.destination?.route == "${RouteName.SHARE_IMAGE}?memoId={memoId}" &&
+        current.arguments?.getString("memoId") == memoId
+    ) {
+        return
+    }
+    navigate("${RouteName.SHARE_IMAGE}?memoId=${Uri.encode(memoId)}")
+}

@@ -22,7 +22,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -67,6 +67,8 @@ import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoLocationChange
 import me.mudkip.moememos.data.model.MemoVisibility
 import me.mudkip.moememos.ext.suspendOnErrorMessage
+import me.mudkip.moememos.ui.component.BottomSheetDragHandle
+import me.mudkip.moememos.ui.component.BottomSheetTopShape
 import me.mudkip.moememos.ui.theme.memoReferenceLinkDark
 import me.mudkip.moememos.ui.theme.memoReferenceLinkLight
 import me.mudkip.moememos.ui.theme.memoTagTextDark
@@ -88,6 +90,7 @@ fun QuickMemoInputSheet(
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
     val anchorTracker = remember { TagAnchorTracker() }
+    val editorScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
     val snackbarState = remember { SnackbarHostState() }
     val memosViewModel = LocalMemos.current
@@ -100,7 +103,9 @@ fun QuickMemoInputSheet(
     var text by remember { mutableStateOf(TextFieldValue("")) }
     var locationState by remember { mutableStateOf(MemoLocationChange(null)) }
     var initialized by remember { mutableStateOf(false) }
+    var pendingInitialScrollToEnd by remember { mutableStateOf(false) }
     var submitted by remember { mutableStateOf(false) }
+    var draftSavedOnDismiss by remember { mutableStateOf(false) }
     var showLocationDialog by remember { mutableStateOf(false) }
     var showReferencePicker by remember { mutableStateOf(false) }
     var atTriggerIndex by remember { mutableStateOf<Int?>(null) }
@@ -162,6 +167,7 @@ fun QuickMemoInputSheet(
         }
         delay(200)
         runCatching { focusRequester.requestFocus() }
+        keyboardController?.show()
     }
 
     val pickImages = rememberLauncherForActivityResult(
@@ -182,6 +188,9 @@ fun QuickMemoInputSheet(
                 viewModel.upload(it, null).suspendOnErrorMessage { message ->
                     snackbarState.showSnackbar(message)
                 }
+                delay(200)
+                runCatching { focusRequester.requestFocus() }
+                keyboardController?.show()
             }
         }
     }
@@ -202,10 +211,15 @@ fun QuickMemoInputSheet(
         }
     }
 
-    fun handleDismiss() {
-        if (!submitted && initialized) {
+    fun saveDraftIfNeeded() {
+        if (!submitted && initialized && !draftSavedOnDismiss) {
+            draftSavedOnDismiss = true
             viewModel.updateDraft(text.text, locationState.value)
         }
+    }
+
+    fun handleDismiss() {
+        saveDraftIfNeeded()
         viewModel.resetComposer()
         onDismiss()
     }
@@ -213,10 +227,12 @@ fun QuickMemoInputSheet(
     LaunchedEffect(Unit) {
         viewModel.resetComposer()
         memosViewModel.loadTags()
+        viewModel.awaitPendingDraft()
         val draftText = viewModel.draft.first().orEmpty()
         val draftLoc = viewModel.draftLocation.first()
         if (draftText.isNotEmpty()) {
             text = TextFieldValue(draftText, TextRange(draftText.length))
+            pendingInitialScrollToEnd = true
         }
         if (draftLoc != null) {
             locationState = MemoLocationChange(draftLoc)
@@ -227,11 +243,15 @@ fun QuickMemoInputSheet(
         keyboardController?.show()
     }
 
+    ScrollToBottomOnInitEffect(
+        scrollState = editorScrollState,
+        enabled = pendingInitialScrollToEnd,
+        onFinished = { pendingInitialScrollToEnd = false },
+    )
+
     DisposableEffect(Unit) {
         onDispose {
-            if (!submitted && initialized) {
-                viewModel.updateDraft(text.text, locationState.value)
-            }
+            saveDraftIfNeeded()
             viewModel.resetComposer()
         }
     }
@@ -293,7 +313,7 @@ fun QuickMemoInputSheet(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.45f))
+                    .background(Color.Black.copy(alpha = if (darkTheme) 0.56f else 0.36f))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -312,8 +332,9 @@ fun QuickMemoInputSheet(
                     }
             ) {
                 Surface(
-                    shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+                    shape = BottomSheetTopShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shadowElevation = if (darkTheme) 0.dp else 12.dp,
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
@@ -324,6 +345,7 @@ fun QuickMemoInputSheet(
                         },
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
+                        BottomSheetDragHandle()
                         SnackbarHost(hostState = snackbarState)
 
                         MemoInputEditor(
@@ -332,6 +354,12 @@ fun QuickMemoInputSheet(
                                 .weight(1f, fill = false),
                             text = text,
                             onTextChange = { updated ->
+                                if (
+                                    pendingInitialScrollToEnd &&
+                                    (updated.text != text.text || updated.selection != TextRange(updated.text.length))
+                                ) {
+                                    pendingInitialScrollToEnd = false
+                                }
                                 val normalized = normalizeReferenceEdit(text, updated)
                                 if (isLocalAccount) {
                                     val triggerIndex = detectAtTrigger(text, normalized)
@@ -358,7 +386,8 @@ fun QuickMemoInputSheet(
                             focusRequester = focusRequester,
                             validMimeTypePrefixes = validMimeTypePrefixes,
                             onDroppedText = { dropped ->
-                                text = text.copy(text = text.text + dropped)
+                                val appended = text.text + dropped
+                                text = TextFieldValue(appended, TextRange(appended.length))
                             },
                             uploadResources = viewModel.uploadResources.toList(),
                             inputViewModel = viewModel,
@@ -367,6 +396,7 @@ fun QuickMemoInputSheet(
                             visualTransformation = referenceVisualTransformation,
                             compactMode = true,
                             anchorTracker = anchorTracker,
+                            scrollState = editorScrollState,
                         )
 
                         MemoInputBottomBar(
@@ -477,6 +507,7 @@ fun QuickMemoInputSheet(
                 coroutineScope.launch {
                     delay(150)
                     runCatching { focusRequester.requestFocus() }
+                    keyboardController?.show()
                 }
             },
             onDismiss = {
@@ -485,6 +516,7 @@ fun QuickMemoInputSheet(
                 coroutineScope.launch {
                     delay(150)
                     runCatching { focusRequester.requestFocus() }
+                    keyboardController?.show()
                 }
             },
         )

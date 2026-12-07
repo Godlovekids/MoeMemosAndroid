@@ -1,6 +1,6 @@
 package me.mudkip.moememos.ui.page.memos
 
-import android.text.format.DateUtils
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,7 @@ import androidx.compose.material3.Icon
 import me.mudkip.moememos.ui.component.ActionIconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -40,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavHostController
@@ -52,10 +55,14 @@ import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.component.DeletedMemoPlaceholderCard
 import me.mudkip.moememos.ui.component.LocalMemoRelationSheetController
+import me.mudkip.moememos.ui.component.MemoCardShape
 import me.mudkip.moememos.ui.component.MemoContent
 import me.mudkip.moememos.ui.component.MemoRelationDetailCard
 import me.mudkip.moememos.ui.component.MemoRelationSectionDivider
 import me.mudkip.moememos.ui.component.MemosCardActionButton
+import me.mudkip.moememos.ui.component.PinnedMemoBadge
+import me.mudkip.moememos.ui.component.memoCardBorder
+import me.mudkip.moememos.util.formatMemoFullTime
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
 
@@ -108,7 +115,12 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.background,
                 ),
-                title = { Text(text = R.string.memo.string) },
+                title = {
+                    Text(
+                        text = R.string.memo.string,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                    )
+                },
                 navigationIcon = {
                     ActionIconButton(label = R.string.back.string, onClick = onBack) {
                         Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = R.string.back.string)
@@ -132,6 +144,9 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
             return@Scaffold
         }
 
+        val darkTheme = isSystemInDarkTheme()
+        val formattedFullTime = remember(memo.date) { formatMemoFullTime(memo.date) }
+
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -142,72 +157,87 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                     end = innerPadding.calculateEndPadding(layoutDirection)
                 )
                 .verticalScroll(rememberScrollState())
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier
-                    .padding(start = 15.dp, top = 10.dp, end = 15.dp)
-                    .fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                shape = MemoCardShape,
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                border = memoCardBorder(pinned = memo.pinned),
+                shadowElevation = if (darkTheme) 0.dp else 1.dp,
+                modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(
-                    DateUtils.getRelativeTimeSpanString(
-                        memo.date.toEpochMilli(),
-                        System.currentTimeMillis(),
-                        DateUtils.SECOND_IN_MILLIS
-                    ).toString(),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.outline
-                )
-                if (currentAccount !is Account.Local && memo.needsSync) {
-                    Icon(
-                        imageVector = Icons.Outlined.CloudOff,
-                        contentDescription = R.string.memo_sync_pending.string,
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(20.dp),
-                    )
-                }
-                if (userStateViewModel.currentUser?.defaultVisibility != memo.visibility) {
-                    Icon(
-                        imageVector = memo.visibility.icon,
-                        contentDescription = stringResource(memo.visibility.titleResource),
-                        modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(20.dp)
+                            .padding(start = 16.dp, top = 14.dp, end = 16.dp, bottom = 8.dp)
+                            .fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (memo.pinned) {
+                            PinnedMemoBadge()
+                            Spacer(modifier = Modifier.width(8.dp))
+                        }
+                        Text(
+                            text = formattedFullTime,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline
+                        )
+                        if (currentAccount !is Account.Local && memo.needsSync) {
+                            Icon(
+                                imageVector = Icons.Outlined.CloudOff,
+                                contentDescription = R.string.memo_sync_pending.string,
+                                tint = MaterialTheme.colorScheme.error,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .size(16.dp),
+                            )
+                        }
+                        if (userStateViewModel.currentUser?.defaultVisibility != memo.visibility) {
+                            Icon(
+                                imageVector = memo.visibility.icon,
+                                contentDescription = stringResource(memo.visibility.titleResource),
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier
+                                    .padding(start = 6.dp)
+                                    .size(16.dp)
+                            )
+                        }
+                    }
+
+                    MemoContent(
+                        memo = memo,
+                        selectable = true,
+                        checkboxChange = { checked, startOffset, endOffset ->
+                            scope.launch {
+                                var text = memo.content.substring(startOffset, endOffset)
+                                text = if (checked) {
+                                    text.replace("[ ]", "[x]")
+                                } else {
+                                    text.replace("[x]", "[ ]")
+                                }
+                                memosViewModel.editMemo(
+                                    memo.identifier,
+                                    memo.content.replaceRange(startOffset, endOffset, text),
+                                    memo.resources,
+                                    memo.visibility
+                                )
+                            }
+                        },
+                        onMemoClick = { targetId ->
+                            relationSheetController?.openFocus(targetId)
+                        }
                     )
                 }
             }
 
-            MemoContent(
-                memo = memo,
-                selectable = true,
-                checkboxChange = { checked, startOffset, endOffset ->
-                    scope.launch {
-                        var text = memo.content.substring(startOffset, endOffset)
-                        text = if (checked) {
-                            text.replace("[ ]", "[x]")
-                        } else {
-                            text.replace("[x]", "[ ]")
-                        }
-                        memosViewModel.editMemo(
-                            memo.identifier,
-                            memo.content.replaceRange(startOffset, endOffset, text),
-                            memo.resources,
-                            memo.visibility
-                        )
-                    }
-                },
-                onMemoClick = { targetId ->
-                    relationSheetController?.openFocus(targetId)
-                }
-            )
-
             if (outgoingIds.isNotEmpty() || incomingIds.isNotEmpty()) {
+                val relatedCardColor = MaterialTheme.colorScheme.surfaceContainerLow
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 15.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(top = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (outgoingIds.isNotEmpty()) {
                         MemoRelationSectionDivider(
@@ -223,7 +253,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 MemoRelationDetailCard(
                                     memo = targetMemo,
                                     showRelationsFooter = true,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    containerColor = relatedCardColor,
                                     onClick = { relationSheetController?.openFocus(targetMemo.identifier) },
                                     onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
                                     onOpenOutgoing = { relationSheetController?.openOutgoing(targetMemo.identifier) },
@@ -231,7 +261,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             } else {
                                 DeletedMemoPlaceholderCard(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                    containerColor = relatedCardColor
                                 )
                             }
                         }
@@ -251,7 +281,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 MemoRelationDetailCard(
                                     memo = sourceMemo,
                                     showRelationsFooter = true,
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                                    containerColor = relatedCardColor,
                                     onClick = { relationSheetController?.openFocus(sourceMemo.identifier) },
                                     onMemoLinkClick = { nextId -> relationSheetController?.openFocus(nextId) },
                                     onOpenOutgoing = { relationSheetController?.openOutgoing(sourceMemo.identifier) },
@@ -259,7 +289,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                                 )
                             } else {
                                 DeletedMemoPlaceholderCard(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest
+                                    containerColor = relatedCardColor
                                 )
                             }
                         }
@@ -267,7 +297,7 @@ internal fun MemoDetailContent(memoIdentifier: String, onBack: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding()))
+            Spacer(modifier = Modifier.height(innerPadding.calculateBottomPadding() + 16.dp))
         }
     }
 }

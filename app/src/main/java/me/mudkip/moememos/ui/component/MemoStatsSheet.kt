@@ -284,7 +284,7 @@ private fun StatsSegmentedSwitch(
         modifier = Modifier
             .width(210.dp)
             .height(36.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(999.dp))
             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
             .padding(3.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,7 +298,7 @@ private fun StatsSegmentedSwitch(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(999.dp))
                     .background(
                         if (selected) MaterialTheme.colorScheme.surfaceContainerLowest
                         else Color.Transparent
@@ -356,7 +356,7 @@ private fun MonthStatsContent(
         // Selected day tooltip pill
         if (selectedDay != null) {
             Surface(
-                shape = RoundedCornerShape(10.dp),
+                shape = RoundedCornerShape(12.dp),
                 color = MaterialTheme.colorScheme.primaryContainer,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -603,8 +603,9 @@ private fun YearlyBarChartCard(
     val axisLineColor = MaterialTheme.colorScheme.outlineVariant
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = MemoCardShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = memoCardBorder(),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -615,8 +616,11 @@ private fun YearlyBarChartCard(
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
                     text = headlineNumber,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFeatureSettings = "tnum",
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Spacer(modifier = Modifier.width(6.dp))

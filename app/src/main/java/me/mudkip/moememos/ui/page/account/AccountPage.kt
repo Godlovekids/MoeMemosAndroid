@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.data.model.LocalAccount
 import me.mudkip.moememos.data.model.MemosAccount
 import me.mudkip.moememos.data.model.displayTitle
 import me.mudkip.moememos.ext.popBackStackIfLifecycleIsResumed
@@ -97,12 +98,19 @@ fun AccountPage(
         },
     ) { innerPadding ->
         if (isLocalAccount) {
+            val localAccountInfo = (selectedAccount as? Account.Local)?.info ?: LocalAccount()
             LocalAccountPage(
                 innerPadding = innerPadding,
+                localAccount = localAccountInfo,
                 showSwitchAccountButton = showSwitchAccountButton,
                 transferTargets = transferTargets,
                 transferInProgress = transferInProgress,
                 backupInProgress = viewModel.backupBusy,
+                onUpdateLocalName = { newName ->
+                    coroutineScope.launch {
+                        userStateViewModel.updateLocalAccountName(newName)
+                    }
+                },
                 onSwitchAccount = {
                     coroutineScope.launch {
                         userStateViewModel.switchAccount(selectedAccountKey)

@@ -3,7 +3,6 @@ package me.mudkip.moememos.ui.component
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Intent
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,7 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.outlined.Archive
@@ -44,6 +43,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -55,17 +55,13 @@ import me.mudkip.moememos.data.model.Account
 import me.mudkip.moememos.data.model.MemoEditGesture
 import me.mudkip.moememos.ext.icon
 import me.mudkip.moememos.ext.navigateToMemoEditor
+import me.mudkip.moememos.ext.navigateToShareImage
 import me.mudkip.moememos.ext.string
 import me.mudkip.moememos.ext.titleResource
 import me.mudkip.moememos.ui.page.common.LocalRootNavController
 import me.mudkip.moememos.util.toPlainSummary
 import me.mudkip.moememos.viewmodel.LocalMemos
 import me.mudkip.moememos.viewmodel.LocalUserState
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-
-private val CardDateTimeFormatter: DateTimeFormatter =
-    DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 @Composable
 fun MemosCard(
@@ -104,75 +100,68 @@ fun MemosCard(
     val cardModifier = Modifier
         .padding(horizontal = 14.dp, vertical = 6.dp)
         .fillMaxWidth()
-        .combinedClickable(
-            onClick = {
-                if (editGesture == MemoEditGesture.SINGLE) {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                } else {
-                    onClick(memo)
-                }
-            },
-            onLongClick = if (editGesture == MemoEditGesture.LONG) {
-                {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                }
-            } else {
-                null
-            },
-            onDoubleClick = if (editGesture == MemoEditGesture.DOUBLE) {
-                {
-                    rootNavController.navigateToMemoEditor(memo.identifier)
-                }
-            } else {
-                null
-            }
-        )
 
-    val formattedDate = remember(memo.date) {
-        CardDateTimeFormatter.format(memo.date.atZone(ZoneId.systemDefault()))
-    }
+    val formattedDate = rememberMemoSmartTime(memo.date)
 
     Card(
         modifier = cardModifier,
-        shape = RoundedCornerShape(12.dp),
+        shape = MemoCardShape,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
         ),
-        border = if (memo.pinned) {
-            BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.65f))
-        } else {
-            null
-        }
+        elevation = memoCardElevation(),
+        border = memoCardBorder(pinned = memo.pinned),
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(MemoCardShape)
+                .combinedClickable(
+                    onClick = {
+                        if (editGesture == MemoEditGesture.SINGLE) {
+                            rootNavController.navigateToMemoEditor(memo.identifier)
+                        } else {
+                            onClick(memo)
+                        }
+                    },
+                    onLongClick = if (editGesture == MemoEditGesture.LONG) {
+                        {
+                            rootNavController.navigateToMemoEditor(memo.identifier)
+                        }
+                    } else {
+                        null
+                    },
+                    onDoubleClick = if (editGesture == MemoEditGesture.DOUBLE) {
+                        {
+                            rootNavController.navigateToMemoEditor(memo.identifier)
+                        }
+                    } else {
+                        null
+                    }
+                )
+        ) {
             Row(
                 modifier = Modifier
-                    .padding(start = 16.dp, end = 4.dp, top = 2.dp)
+                    .padding(start = 16.dp, end = 6.dp, top = 4.dp)
                     .fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                if (memo.pinned) {
+                    PinnedMemoBadge()
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Text(
                     formattedDate,
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.outline
                 )
-                if (memo.pinned) {
-                    Icon(
-                        imageVector = Icons.Outlined.PushPin,
-                        contentDescription = R.string.pin.string,
-                        modifier = Modifier
-                            .padding(start = 6.dp)
-                            .size(14.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
                 if (showSyncStatus && memo.needsSync) {
                     Icon(
                         imageVector = Icons.Outlined.CloudOff,
                         contentDescription = R.string.memo_sync_pending.string,
                         modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(18.dp),
+                            .padding(start = 6.dp)
+                            .size(16.dp),
                         tint = MaterialTheme.colorScheme.error
                     )
                 }
@@ -181,8 +170,8 @@ fun MemosCard(
                         memo.visibility.icon,
                         contentDescription = stringResource(memo.visibility.titleResource),
                         modifier = Modifier
-                            .padding(start = 5.dp)
-                            .size(18.dp),
+                            .padding(start = 6.dp)
+                            .size(16.dp),
                         tint = MaterialTheme.colorScheme.outline
                     )
                 }
@@ -315,13 +304,9 @@ fun MemosCardActionButton(
             DropdownMenuItem(
                 text = { Text(R.string.share.string) },
                 onClick = {
-                    val sendIntent = Intent().apply {
-                        action = Intent.ACTION_SEND
-                        putExtra(Intent.EXTRA_TEXT, shareableContent)
-                        type = "text/plain"
-                    }
-                    val shareIntent = Intent.createChooser(sendIntent, null)
-                    context.startActivity(shareIntent)
+                    menuExpanded = false
+                    relationSheetController?.dismiss()
+                    rootNavController.navigateToShareImage(memo.identifier)
                 },
                 leadingIcon = {
                     Icon(

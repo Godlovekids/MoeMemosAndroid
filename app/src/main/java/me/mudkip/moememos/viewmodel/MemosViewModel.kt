@@ -64,6 +64,8 @@ class MemosViewModel @Inject constructor(
         private set
     var tags = mutableStateListOf<String>()
         private set
+    var tagCounts by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
     var errorMessage: String? by mutableStateOf(null)
         private set
     var matrix by mutableStateOf(DailyUsageStat.initialMatrix)
@@ -84,7 +86,9 @@ class MemosViewModel @Inject constructor(
         snapshotFlow { memos.toList() }
             .onEach { activeMemos ->
                 matrix = calculateMatrix()
-                replaceTagsIfChanged(extractSortedTags(activeMemos))
+                val (sortedTags, counts) = extractTagsAndCounts(activeMemos)
+                tagCounts = counts
+                replaceTagsIfChanged(sortedTags)
             }
             .launchIn(viewModelScope)
 
@@ -226,12 +230,27 @@ class MemosViewModel @Inject constructor(
         }
     }
 
-    private fun extractSortedTags(source: List<MemoEntity>): List<String> {
-        return source.asSequence()
-            .flatMap { extractCustomTags(it.content).asSequence() }
-            .filter { it.isNotBlank() }
-            .toSet()
-            .sorted()
+    private fun extractTagsAndCounts(source: List<MemoEntity>): Pair<List<String>, Map<String, Int>> {
+        val exactTags = HashSet<String>()
+        val counts = HashMap<String, Int>()
+        val memoMatches = HashSet<String>()
+        for (memo in source) {
+            memoMatches.clear()
+            for (tag in extractCustomTags(memo.content)) {
+                if (tag.isBlank()) continue
+                exactTags.add(tag)
+                memoMatches.add(tag)
+                var slashIndex = tag.indexOf('/')
+                while (slashIndex > 0) {
+                    memoMatches.add(tag.substring(0, slashIndex))
+                    slashIndex = tag.indexOf('/', slashIndex + 1)
+                }
+            }
+            for (matched in memoMatches) {
+                counts[matched] = (counts[matched] ?: 0) + 1
+            }
+        }
+        return exactTags.sorted() to counts
     }
 
     private fun replaceTagsIfChanged(latestTags: List<String>) {

@@ -11,6 +11,7 @@ import com.skydoves.sandwich.ApiResponse
 import com.skydoves.sandwich.suspendOnSuccess
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -50,6 +51,8 @@ class MemoInputViewModel @Inject constructor(
     @Volatile
     var autosaveIdentifier: String? = null
     private val autosaveMutex = Mutex()
+    @Volatile
+    private var lastDraftJob: Job? = null
 
     suspend fun autosave(content: String, visibility: MemoVisibility, tags: List<String>, clearDraftOnCreate: Boolean = false, location: MemoLocation? = null): ApiResponse<MemoEntity> = autosaveMutex.withLock {
         withContext(NonCancellable) {
@@ -117,10 +120,16 @@ class MemoInputViewModel @Inject constructor(
         response
     }
 
+    suspend fun awaitPendingDraft() {
+        lastDraftJob?.join()
+    }
+
     fun updateDraft(content: String, location: MemoLocation? = null) {
-        viewModelScope.launch(Dispatchers.IO) {
+        val previous = lastDraftJob
+        lastDraftJob = viewModelScope.launch(Dispatchers.IO) {
+            previous?.join()
             context.settingsDataStore.updateData { settings ->
-                val index = settings.usersList.indexOfFirst { it.accountKey == settings.currentUser }
+                val index = settings.usersList.indexOfFirst { user -> user.accountKey == settings.currentUser }
                 if (index == -1) {
                     return@updateData settings
                 }

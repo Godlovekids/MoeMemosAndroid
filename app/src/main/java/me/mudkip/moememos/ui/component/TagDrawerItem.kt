@@ -30,16 +30,17 @@ fun TagDrawerItem(
     tag: String,
     selected: Boolean,
     memosNavController: NavHostController,
-    drawerState: DrawerState? = null
+    drawerState: DrawerState? = null,
+    count: Int? = null,
 ) {
     val scope = rememberCoroutineScope()
     val containerColor = if (selected) {
-        MaterialTheme.colorScheme.primary
+        MaterialTheme.colorScheme.primaryContainer
     } else {
         Color.Transparent
     }
     val contentColor = if (selected) {
-        MaterialTheme.colorScheme.onPrimary
+        MaterialTheme.colorScheme.onPrimaryContainer
     } else {
         MaterialTheme.colorScheme.onSurface
     }
@@ -47,7 +48,7 @@ fun TagDrawerItem(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 2.dp)
+            .padding(horizontal = 14.dp, vertical = 1.5.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(containerColor)
             .clickable {
@@ -59,18 +60,18 @@ fun TagDrawerItem(
                     drawerState?.close()
                 }
             }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             text = "#",
-            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-            color = if (selected) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+            color = if (selected) contentColor else MaterialTheme.colorScheme.outline,
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
             text = tag,
-            style = MaterialTheme.typography.bodyLarge.copy(
+            style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             color = contentColor,
@@ -78,5 +79,27 @@ fun TagDrawerItem(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f),
         )
+        if (count != null && count > 0) {
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = count.toString(),
+                style = MaterialTheme.typography.labelSmall,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(
+                        if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.10f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                    )
+                    .padding(horizontal = 7.dp, vertical = 2.dp),
+            )
+        }
     }
 }

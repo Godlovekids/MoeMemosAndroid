@@ -9,13 +9,16 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -28,25 +31,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import me.mudkip.moememos.R
 import me.mudkip.moememos.data.model.Account
+import me.mudkip.moememos.data.model.LocalAccount
+import me.mudkip.moememos.data.model.displayName
 import me.mudkip.moememos.data.model.displayTitle
 import me.mudkip.moememos.ext.string
 
 @Composable
 fun LocalAccountPage(
     innerPadding: PaddingValues,
+    localAccount: LocalAccount,
     showSwitchAccountButton: Boolean,
     transferTargets: List<Account>,
     transferInProgress: Boolean,
     backupInProgress: Boolean,
+    onUpdateLocalName: (String) -> Unit,
     onSwitchAccount: () -> Unit,
     onTransferLocalMemos: (Account) -> Unit,
     onExportLocalAccount: () -> Unit,
     onImportLocalAccount: () -> Unit,
 ) {
     var showTransferDialog by remember { mutableStateOf(false) }
+    var showEditNameDialog by remember { mutableStateOf(false) }
+    val resolvedName = localAccount.displayName(R.string.local_account.string)
 
     LazyColumn(contentPadding = innerPadding) {
         item {
@@ -65,8 +75,25 @@ fun LocalAccountPage(
                                 .clip(CircleShape),
                         )
                         Text(
+                            resolvedName,
+                            style = MaterialTheme.typography.headlineSmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        IconButton(onClick = { showEditNameDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Edit,
+                                contentDescription = R.string.edit_local_username.string,
+                            )
+                        }
+                    }
+                    if (localAccount.name.isNotBlank()) {
+                        Text(
                             R.string.local_account.string,
-                            style = MaterialTheme.typography.headlineSmall
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.outline,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                     }
                     Text(
@@ -153,6 +180,17 @@ fun LocalAccountPage(
         }
     }
 
+    if (showEditNameDialog) {
+        EditLocalUsernameDialog(
+            initialName = localAccount.name,
+            onConfirm = { newName ->
+                showEditNameDialog = false
+                onUpdateLocalName(newName)
+            },
+            onDismiss = { showEditNameDialog = false },
+        )
+    }
+
     if (showTransferDialog) {
         TransferLocalMemosDialog(
             targets = transferTargets,
@@ -163,6 +201,46 @@ fun LocalAccountPage(
             onDismiss = { showTransferDialog = false }
         )
     }
+}
+
+@Composable
+fun EditLocalUsernameDialog(
+    initialName: String,
+    onConfirm: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var text by remember(initialName) { mutableStateOf(initialName) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(R.string.edit_local_username.string) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = text,
+                    onValueChange = { if (it.length <= 40) text = it.replace("\n", "") },
+                    singleLine = true,
+                    placeholder = { Text(R.string.local_username_placeholder.string) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = R.string.local_username_hint.string,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(text.trim()) }) {
+                Text(R.string.confirm.string)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(R.string.cancel.string)
+            }
+        },
+    )
 }
 
 @Composable
